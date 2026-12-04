@@ -7,7 +7,7 @@ import { ConnectionError, load, save, type Snapshot } from '../lib/supabase'
 
 vi.mock('../lib/supabase', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/supabase')>(),
-  supabase: {}, load: vi.fn(), save: vi.fn(),
+  isSupabaseConfigured: true, load: vi.fn(), save: vi.fn(),
 }))
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear() })
@@ -19,13 +19,15 @@ it('preserves the draft through an uncertain cloud write and reopens the cloud m
   let finishRead!: (snapshot: Snapshot) => void
   vi.mocked(load).mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve }))
     .mockResolvedValue(snapshot)
-  vi.mocked(save).mockRejectedValueOnce(new ConnectionError())
+  vi.mocked(save).mockRejectedValueOnce(new ConnectionError('Failed to fetch'))
   render(<App />)
   expect(screen.getByRole('status', { name: 'Loading Post' })).toBeTruthy()
   await act(async () => finishRead(snapshot))
+  expect(screen.getByText('Live DB')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Offered skill'), { target: { value: 'Testing' } })
   fireEvent.click(screen.getByRole('button', { name: 'Post intent' }))
   await screen.findByRole('button', { name: 'Reconnect to Supabase' })
+  expect(screen.getByText('Local Fallback')).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toContain('Cloud save could not be confirmed')
   expect(vi.mocked(load)).toHaveBeenCalledWith('Local demo', snapshot.market)
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }))
@@ -33,6 +35,7 @@ it('preserves the draft through an uncertain cloud write and reopens the cloud m
   expect((await screen.findByLabelText('Offered skill') as HTMLInputElement).value).toBe('Testing')
   fireEvent.click(screen.getByRole('button', { name: 'Reconnect to Supabase' }))
   await screen.findByRole('button', { name: 'Post intent' })
+  expect(screen.getByText('Live DB')).toBeTruthy()
   expect(screen.queryByText('Using local demo')).toBeNull()
   expect(vi.mocked(save)).toHaveBeenCalledTimes(1)
 })

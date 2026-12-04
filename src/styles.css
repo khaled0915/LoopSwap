@@ -12,9 +12,13 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .brand { gap: 8px; font-weight: 800; font-size: 21px; letter-spacing: -.06em; }
 .mark { border-radius: 12px; padding: 8px; background: #322447; color: #d7c0fc; }
 .persona { position: relative; gap: 7px; background: white; border: 1px solid #deddd5; border-radius: 30px; padding: 0 10px; min-height: 44px; }
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #aa760b; }
+.brand-label { display: grid; justify-items: start; gap: 2px; line-height: 1.1; }
+.db-badge { border-radius: 20px; padding: 3px 7px; font-size: 11px; letter-spacing: 0; background: #eeede7; color: #4b474d; }
+.db-badge[data-source="Live DB"] { background: #def7e8; color: #065f46; }
+.db-badge[data-source="Local Fallback"] { background: #fef3c7; color: #92400e; }
 .persona select { appearance: none; padding: 0 24px; position: absolute; inset: 0; width: 100%; cursor: pointer; font-size: 13px; font-weight: 650; }
-.persona { width: 104px; min-height: 46px; justify-content: space-between; }
+.persona { width: 104px; min-height: 46px; justify-content: flex-end; }
+.persona > svg { pointer-events: none; }
 main { padding: 30px 20px calc(104px + env(safe-area-inset-bottom)); }
 .eyebrow { gap: 5px; color: #615a6c; font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .09em; }
 h1 { font-size: clamp(36px, 10.5vw, 44px); font-weight: 750; line-height: 1.07; letter-spacing: -.065em; margin: 10px 0 8px; }
@@ -44,7 +48,6 @@ nav a span { display: grid; place-items: center; width: 44px; height: 27px; bord
 nav a[aria-current] { color: #452d68; }
 nav a[aria-current] span { background: #e5d9f5; }
 :focus-visible { outline: 3px solid #7e59ac; outline-offset: 2px; }
-.status-dot.online { background: #26845b; }
 .surface, .notice { border: 1px solid #deddd5; border-radius: 16px; padding: 16px; background: white; }
 .surface, .ring-card, .notice, fieldset, form > label, .form-grid { margin-bottom: 15px; }
 main { overflow-wrap: anywhere; }

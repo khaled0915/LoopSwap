@@ -40,6 +40,7 @@ export default function App() {
   const profile = demo.market.profiles.find(p => p.name === persona)!
   const [draft, setDraft] = useState<Draft>(defaultDraft)
   const [draftId, setDraftId] = useState(uuid)
+  const dbStatus = demo.source === 'Local demo' || demo.readError ? 'Local Fallback' : demo.ready ? 'Live DB' : 'Checking DB'
   useEffect(() => {
     document.title = tab.label + ' · LoopSwap AIUB'
     window.scrollTo(0, 0)
@@ -53,9 +54,14 @@ export default function App() {
   return (
     <div className="app max-w-[414px] mx-auto min-h-[100dvh] overflow-x-hidden">
       <header>
-        <div className="brand"><span className="mark"><Repeat2 size={23} /></span>LoopSwap</div>
+        <div className="brand">
+          <span className="mark"><Repeat2 size={23} /></span>
+          <div className="brand-label">
+            LoopSwap
+            <span className="db-badge" data-source={dbStatus} role="status">{dbStatus}</span>
+          </div>
+        </div>
         <label className="persona">
-          <span className={'status-dot ' + (demo.source === 'Supabase' && demo.ready && !demo.readError ? 'online' : '')} title={demo.readError || demo.source} />
           <select aria-label="Demo identity" value={persona} onChange={e => switchPersona(e.target.value as typeof persona)}>
             {personas.map(name => <option key={name}>{name}</option>)}
           </select>

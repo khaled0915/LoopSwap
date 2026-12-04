@@ -1,5 +1,5 @@
 import { CloudOff, X } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { isSupabaseConfigured } from '../lib/supabase'
 import type { Demo } from '../lib/useMarket'
 
 export function DemoFeedback({ demo }: { demo: Demo }) {
@@ -7,8 +7,8 @@ export function DemoFeedback({ demo }: { demo: Demo }) {
     {demo.source === 'Local demo' && <aside className="connection-banner" aria-label="Demo connection">
       <CloudOff size={20} aria-hidden="true" />
       <div><strong>Using local demo</strong>
-        <p>{supabase ? 'Cloud sync is paused. Local changes stay on this device.' : 'Changes are saved on this device.'}</p>
-        {supabase && <button className="secondary" disabled={demo.busy} onClick={() => {
+        <p>{isSupabaseConfigured ? 'Cloud sync is paused. Local changes stay on this device.' : 'Changes are saved on this device.'}</p>
+        {isSupabaseConfigured && <button className="secondary" disabled={demo.busy} onClick={() => {
           demo.dismiss()
           demo.changeSource('Supabase')
         }}>Reconnect to Supabase</button>}

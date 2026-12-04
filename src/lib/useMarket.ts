@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { seed, transition, type Command } from './market'
-import { ConnectionError, load, save, supabase, type Snapshot, type Source } from './supabase'
+import { ConnectionError, isSupabaseConfigured, load, save, SupabaseQueryError, type Snapshot, type Source } from './supabase'
 
 export function useMarket() {
   const [source, setSource] = useState<Source>(() =>
-    supabase && sessionStorage.getItem('loopswap.source') !== 'Local demo' ? 'Supabase' : 'Local demo')
+    isSupabaseConfigured && sessionStorage.getItem('loopswap.source') !== 'Local demo' ? 'Supabase' : 'Local demo')
   const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ revision: 0, market: seed() }))
   const confirmed = useRef(snapshot)
   const [error, setError] = useState('')
@@ -42,8 +42,10 @@ export function useMarket() {
         setReadError('')
       } catch (e) {
         if (!active || epoch !== generation.current || writing.current || confirmed.current !== before) return
-        if (source === 'Supabase' && e instanceof ConnectionError) changeSource('Local demo')
-        else setReadError(e instanceof Error ? e.message : 'Could not load this demo.')
+        if (source === 'Supabase' && e instanceof SupabaseQueryError) {
+          changeSource('Local demo')
+          if (!(e instanceof ConnectionError)) setError(e.message)
+        } else setReadError(e instanceof Error ? e.message : 'Could not load this demo.')
       } finally { reading = false }
     }
     const update = () => { if (!document.hidden) void refresh() }
@@ -67,11 +69,13 @@ export function useMarket() {
     setBusy(true)
     setError('')
     try {
-      apply(await save(source, snapshot, transition(snapshot.market, command)))
+      apply(await save(source, snapshot, transition(snapshot.market, command), command.type === 'reset'))
       return true
     } catch (e) {
-      if (source === 'Supabase' && e instanceof ConnectionError) {
-        setError('Cloud save could not be confirmed. Check the ring after reconnecting.')
+      if (source === 'Supabase' && e instanceof SupabaseQueryError) {
+        setError(e instanceof ConnectionError
+          ? 'Cloud save could not be confirmed. Check the ring after reconnecting.'
+          : e.message)
         changeSource('Local demo')
       } else {
         setError(e instanceof Error ? e.message : 'Could not save. Please try again.')

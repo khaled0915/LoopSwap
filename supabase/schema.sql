@@ -1,5 +1,6 @@
--- Run in the project's SQL Editor. Each browser owns an isolated demo via a random
--- capability UUID. The public client can call two RPCs but cannot enumerate demos.
+-- Permissive RLS is intentional for the ACC competition demo. Both anon and
+-- authenticated clients have full CRUD access to the four demo tables.
+-- Use a dedicated project with synthetic demo data.
 begin;
 create table if not exists public.demo_markets (
   id uuid primary key, revision bigint not null default 0
@@ -40,8 +41,22 @@ alter table public.profiles enable row level security;
 alter table public.swap_intents enable row level security;
 alter table public.swap_rings enable row level security;
 alter table public.ring_members enable row level security;
-revoke all on public.demo_markets, public.profiles, public.swap_intents, public.swap_rings,
-  public.ring_members from public, anon, authenticated;
+revoke all on public.demo_markets from public, anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.swap_intents,
+  public.swap_rings, public.ring_members to anon, authenticated;
+
+drop policy if exists acc_demo_crud on public.profiles;
+create policy acc_demo_crud on public.profiles as permissive for all
+  to anon, authenticated using (true) with check (true);
+drop policy if exists acc_demo_crud on public.swap_intents;
+create policy acc_demo_crud on public.swap_intents as permissive for all
+  to anon, authenticated using (true) with check (true);
+drop policy if exists acc_demo_crud on public.swap_rings;
+create policy acc_demo_crud on public.swap_rings as permissive for all
+  to anon, authenticated using (true) with check (true);
+drop policy if exists acc_demo_crud on public.ring_members;
+create policy acc_demo_crud on public.ring_members as permissive for all
+  to anon, authenticated using (true) with check (true);
 
 create or replace function public.loopswap_read(p_demo uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -69,9 +84,14 @@ begin
     returning revision into next_revision;
   if next_revision is null then raise exception 'Demo changed. Refresh and retry.' using errcode='40001'; end if;
 
+  delete from public.ring_members where demo_id=p_demo;
   delete from public.swap_rings where demo_id=p_demo;
-  delete from public.swap_intents where demo_id=p_demo and id not in
-    (select (i->>'id')::uuid from jsonb_array_elements(p_market->'intents') i);
+  if coalesce((p_market->>'reset')::boolean, false) then
+    delete from public.swap_intents where demo_id=p_demo;
+  else
+    delete from public.swap_intents where demo_id=p_demo and id not in
+      (select (i->>'id')::uuid from jsonb_array_elements(p_market->'intents') i);
+  end if;
   insert into public.profiles(id,demo_id,full_name)
     select (p->>'id')::uuid,p_demo,p->>'name' from jsonb_array_elements(p_market->'profiles') p
     on conflict (id) do nothing;

@@ -1,17 +1,32 @@
 import { createClient } from '@supabase/supabase-js'
 import { seed, uuid, type Market } from './market'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY
-export const supabase = url && key ? createClient(url, key, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-}) : null
+const url = import.meta.env.VITE_SUPABASE_URL?.trim()
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
+
+function configuredClient() {
+  if (!url || !key) return null
+  try {
+    return createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    return null
+  }
+}
+
+const supabase = configuredClient()
+export const isSupabaseConfigured = supabase !== null
 
 export interface Snapshot { revision: number; market: Market }
 export type Source = 'Supabase' | 'Local demo'
 const localKey = 'loopswap.market.v1'
 
-export class ConnectionError extends Error {}
+export class SupabaseQueryError extends Error {
+  constructor(message: string, readonly code?: string) { super(message) }
+}
+export class ConnectionError extends SupabaseQueryError {}
 
 async function rpc(name: string, args: Record<string, unknown>) {
   if (!supabase || !navigator.onLine) throw new ConnectionError('Supabase is unreachable.')
@@ -19,8 +34,11 @@ async function rpc(name: string, args: Record<string, unknown>) {
   const timer = setTimeout(() => controller.abort(), 6000)
   try {
     const { data, error, status } = await supabase.rpc(name, args).abortSignal(controller.signal)
-    if (error && (status === 0 || status === 408 || status >= 500)) throw new ConnectionError('Supabase is unreachable.')
-    if (error) throw Error(error.message)
+    if (error) {
+      console.error(error.message)
+      if (status === 0 || status === 408 || status >= 500) throw new ConnectionError(error.message)
+      throw new SupabaseQueryError(error.message, error.code)
+    }
     return data
   } finally {
     clearTimeout(timer)
@@ -35,11 +53,11 @@ function demoId() {
   return id
 }
 
-export async function save(source: Source, snapshot: Snapshot, market: Market): Promise<Snapshot> {
+export async function save(source: Source, snapshot: Snapshot, market: Market, reset = false): Promise<Snapshot> {
   let revision = snapshot.revision + 1
-  if (source === 'Supabase' && supabase) {
+  if (source === 'Supabase') {
     const data = await rpc('loopswap_save', {
-      p_demo: demoId(), p_revision: snapshot.revision, p_market: market,
+      p_demo: demoId(), p_revision: snapshot.revision, p_market: reset ? { ...market, reset: true } : market,
     })
     revision = Number(data)
   } else {
@@ -51,7 +69,7 @@ export async function save(source: Source, snapshot: Snapshot, market: Market): 
 }
 
 export async function load(source: Source, fallbackMarket?: Market): Promise<Snapshot> {
-  if (source === 'Supabase' && supabase) {
+  if (source === 'Supabase') {
     const data = await rpc('loopswap_read', { p_demo: demoId() })
     if (data) return data as Snapshot
   } else {
@@ -63,7 +81,7 @@ export async function load(source: Source, fallbackMarket?: Market): Promise<Sna
     return await save(source, { revision: 0, market }, market)
   } catch (e) {
     // Another tab may have initialized the same demo while the first read was in flight.
-    if (source === 'Supabase' && !(e instanceof ConnectionError)) {
+    if (source === 'Supabase' && e instanceof SupabaseQueryError && e.code === '40001') {
       const data = await rpc('loopswap_read', { p_demo: demoId() })
       if (data) return data as Snapshot
     }
