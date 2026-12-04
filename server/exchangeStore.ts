@@ -1,9 +1,9 @@
 import type { PoolClient } from 'pg'
 import { createHash } from 'node:crypto'
-import { findSwapRings } from '../src/lib/cycleEngine'
-import { personas, transition, type ChatMessage, type Intent, type ExchangeState, type Member, type Profile, type Ring } from '../src/lib/skillExchange'
-import { emptyExchange, type CampusSnapshot } from '../src/lib/campusContract'
-import { ApiError, exchangeCommand, object, text } from './exchangeInput'
+import { findSwapRings } from '../src/lib/cycleEngine.js'
+import { personas, transition, type ChatMessage, type Intent, type ExchangeState, type Member, type Profile, type Ring } from '../src/lib/skillExchange.js'
+import { emptyExchange, type CampusSnapshot } from '../src/lib/campusContract.js'
+import { ApiError, exchangeCommand, object, text } from './exchangeInput.js'
 
 type Workspace = CampusSnapshot['workspace']
 type Actor = Profile & { workspace: Workspace }

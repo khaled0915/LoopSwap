@@ -1,4 +1,4 @@
-import { kinds, makePost, spots, type Command, type Profile } from '../src/lib/skillExchange'
+import { kinds, makePost, spots, type Command, type Profile } from '../src/lib/skillExchange.js'
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message) }

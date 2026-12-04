@@ -15,7 +15,7 @@ export function DemoFeedback({ demo }: { demo: Demo }) {
       </div>
     </aside>}
     {demo.readError && <section className="notice" role="alert">
-      <h2>Couldn’t refresh the demo</h2><p>{demo.readError}</p>
+      <h2>{demo.guest ? 'Couldn’t refresh the demo' : 'Couldn’t load the skill exchange'}</h2><p>{demo.readError}</p>
       <div className="chips"><button onClick={demo.retry}>{demo.guest ? 'Retry' : 'Reconnect'}</button>
         {demo.guest && demo.source === 'Supabase' && <button disabled={demo.busy} onClick={() => demo.changeSource('Local demo')}>Use local demo</button>}
       </div>

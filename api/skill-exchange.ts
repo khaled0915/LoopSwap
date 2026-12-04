@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { Pool } from 'pg'
-import { ExchangeRuleError } from '../src/lib/skillExchange'
-import { ApiError, id, object } from '../server/exchangeInput'
-import { readExchange, writeExchange } from '../server/exchangeStore'
+import { ExchangeRuleError } from '../src/lib/skillExchange.js'
+import { ApiError, id, object } from '../server/exchangeInput.js'
+import { readExchange, writeExchange } from '../server/exchangeStore.js'
 
 type Request = IncomingMessage & { body?: unknown }
 const maxBodyBytes = 8192

@@ -1,4 +1,4 @@
-import { availableIntents, findSwapRings, type SwapIntent } from './cycleEngine'
+import { availableIntents, findSwapRings, type SwapIntent } from './cycleEngine.js'
 
 export const personas = ['Khaled', 'Rafi', 'Nusrat', 'Tanvir'] as const
 export const skills = ['Docker', 'Figma', 'Algorithms', 'React', 'SQL', 'Assembly', 'LaTeX']

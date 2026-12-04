@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:local": "vite --mode localstack --host 127.0.0.1 --port 5173 --strictPort",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b tsconfig.json tsconfig.server.json && vite build",
     "test": "vitest run",
     "preview": "vite preview"
   },
