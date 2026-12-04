@@ -4,6 +4,7 @@ import { Pool } from 'pg'
 import { ExchangeRuleError } from '../src/lib/skillExchange.js'
 import { ApiError, id, object } from '../server/exchangeInput.js'
 import { readExchange, writeExchange } from '../server/exchangeStore.js'
+import { exchangeDatabaseConfig } from '../server/supabaseTls.js'
 
 type Request = IncomingMessage & { body?: unknown }
 const maxBodyBytes = 8192
@@ -39,7 +40,7 @@ export function createExchangeHandler(env: () => Env) {
   function connection() {
     const url = env().LOOPSWAP_DATABASE_URL
     if (!url) throw new ApiError(503,'The campus skill exchange is unavailable.')
-    pool ??= new Pool({ connectionString: url, max: 2, connectionTimeoutMillis: 5000 })
+    pool ??= new Pool({ ...exchangeDatabaseConfig(url), max: 2, connectionTimeoutMillis: 5000 })
     return pool
   }
 
