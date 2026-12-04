@@ -1,6 +1,6 @@
 import { CloudOff, X } from 'lucide-react'
 import { isSupabaseConfigured } from '../lib/supabase'
-import type { Demo } from '../lib/useMarket'
+import type { Demo } from '../lib/useDemoExchange'
 
 export function DemoFeedback({ demo }: { demo: Demo }) {
   return <>
@@ -8,7 +8,7 @@ export function DemoFeedback({ demo }: { demo: Demo }) {
       <CloudOff size={20} aria-hidden="true" />
       <div><strong>Using local demo</strong>
         <p>{isSupabaseConfigured ? 'Cloud sync is paused. Local changes stay on this device.' : 'Changes are saved on this device.'}</p>
-        {isSupabaseConfigured && <button className="secondary" disabled={demo.busy} onClick={() => {
+        {demo.guest && isSupabaseConfigured && <button className="secondary" disabled={demo.busy} onClick={() => {
           demo.dismiss()
           demo.changeSource('Supabase')
         }}>Reconnect to Supabase</button>}
@@ -16,8 +16,8 @@ export function DemoFeedback({ demo }: { demo: Demo }) {
     </aside>}
     {demo.readError && <section className="notice" role="alert">
       <h2>Couldn’t refresh the demo</h2><p>{demo.readError}</p>
-      <div className="chips"><button onClick={demo.retry}>Retry</button>
-        {demo.source === 'Supabase' && <button disabled={demo.busy} onClick={() => demo.changeSource('Local demo')}>Use local demo</button>}
+      <div className="chips"><button onClick={demo.retry}>{demo.guest ? 'Retry' : 'Reconnect'}</button>
+        {demo.guest && demo.source === 'Supabase' && <button disabled={demo.busy} onClick={() => demo.changeSource('Local demo')}>Use local demo</button>}
       </div>
     </section>}
     {demo.error && <div className="error-toast">

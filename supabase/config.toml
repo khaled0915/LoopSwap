@@ -1,0 +1,28 @@
+project_id = "loopswap-aiub"
+
+[api]
+port = 54321
+schemas = ["public", "graphql_public"]
+
+[db]
+port = 54322
+
+[db.seed]
+enabled = false
+
+[studio]
+port = 54323
+
+[local_smtp]
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5173"
+additional_redirect_urls = ["http://127.0.0.1:5173/auth/recovery", "http://127.0.0.1:5178/auth/recovery"]
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false

@@ -1,21 +1,43 @@
 # LoopSwap AIUB
 
-## Run locally
+LoopSwap matches skill offers and requests in rings of two to four students. Sign in to join the shared campus skill exchange, or choose **Try Demo** to open an independent judge demo with four personas. Both modes support posting, matching, accepting roles, meetups, ring chat, and recording completed help.
 
-Run `npm install` and `npm run dev -- --host`. Open the Vite URL on a phone or in a 375–414 px viewport. Run `npm run test` and `npm run build` to verify.
+## Run the full stack locally
 
-## Connect Supabase
+Use Node.js 22 and Supabase CLI v3. For the standard local setup, start a Docker-compatible runtime first.
 
-1. Run [the schema](supabase/schema.sql) in the demo Supabase project's SQL Editor. You can rerun it to update the policies and functions. The ACC demo policies give anonymous and authenticated clients full access to the four demo tables. Use synthetic data in a dedicated demo project.
-2. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_ANON_KEY` to the project's public publishable or legacy anon key. Restart Vite.
-3. Confirm the header displays **Live DB**. The browser stores a demo ID so reloads reopen the same market. **Reset to Stuck Market** replaces that market's requests in one transaction.
+```sh
+npm install
+npx supabase start
+npx supabase status --env | node scripts/setup-local.mjs
+npm run dev:local
+```
 
-## Deploy to Vercel
+Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the schema, creates or reuses the restricted API database login, and provisions four Supabase Auth users in a shared showcase sandbox. The generated configuration lives in ignored `.env.localstack.local`. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
 
-Import the repo with the Vite preset. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the target environment. Use `npm run build` and the `dist` output directory, then deploy. On the HTTPS URL, confirm **Live DB**, reload a route, and install LoopSwap from the phone's browser menu. Open it from the home screen to check standalone display.
+If port 5173 is already in use, run `npm run dev:local -- --port 5178` and open [port 5178](http://127.0.0.1:5178/). The local Auth settings allow password recovery on both ports.
 
-If Supabase is unconfigured or a query fails, the header displays **Local Fallback**. The app opens the saved local demo or starts one from the last loaded market. Local edits stay in browser storage. Supabase errors are logged to the browser console, and **Reconnect to Supabase** reopens the cloud market. If a write loses its connection, a dismissible message asks you to verify that change after reconnecting. Concurrent writes use revision checks. Other tabs refresh on focus and poll every five seconds.
+On a supported Linux or WSL distribution with Supabase CLI installed, you can use the native runtime without Docker. From the repo in that distribution, run `SUPABASE_EXPERIMENTAL_STACK=1 supabase start --runtime native --preparation on-demand`. Run the remaining setup commands against that local stack.
 
-## Three-way demo
+For real signup locally, use any test email and password. The local Auth configuration disables email confirmation. Test **Forgot password?** with that address and open the reset link from [Mailpit](http://127.0.0.1:54324/) in the same browser. Keep the same LoopSwap origin throughout the recovery flow.
 
-Reset the market, select Khaled, and open **Post**. Offer Docker and request Figma. The preview predicts a three-way ring. Submit, reload, and select a node to inspect the skill handoff. Accept Khaled's role and use **Simulate 3-Way Lock** on **Engine & Demo** to record all three acceptances. Switch personas to mark each member's help done.
+If you only want the browser demo, run `npm run dev -- --host` and choose **Try Demo**. It supports browser-only storage when Supabase is unavailable.
+
+## Try a three-way ring
+
+1. Open **Engine & Demo** and select **Reset Demo Requests** in a demo workspace.
+2. As Khaled, offer **Docker** and request **Figma**. Post the request to form a three-person ring.
+3. In the guest demo, switch personas to accept each role, or use **Simulate 3-Way Lock**. To exercise real authentication, sign in as the seeded members in separate browser profiles and accept each role manually.
+4. After lock, propose one meetup. Confirm it as the other members and send a message in **Ring chat**. Mark each member’s help done to complete the ring. Use **Explore → My Requests** to withdraw an open request.
+
+## Preview and deployment setup
+
+1. On an isolated Supabase preview project, run `supabase/schema.sql` and `supabase/skill_exchange.sql` in that order. The first upgrades the guest RPCs and removes direct browser grants. The second creates the private `loopswap` schema. Keep that schema outside the exposed Data API schemas.
+2. Enable email/password signup with **Confirm email** off for the showcase. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender and verify delivery to a tester’s inbox before a hosted release.
+3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately.
+4. Set a generated password and LOGIN on the existing `loopswap_api` database role. In Vercel Preview, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public publishable or legacy anon key), and server-only `LOOPSWAP_DATABASE_URL`. Use the transaction-pooler URL with username `loopswap_api.<project-ref>` and TLS. Keep the database URL out of client variables. Use Vite, `npm run build`, and output `dist`.
+5. Smoke-test signup and password recovery, separate-user ring acceptance, chat, and the guest demo on Preview before repeating the setup in Production. Test the installed PWA over HTTPS and confirm it opens in standalone mode.
+
+## Verification
+
+Run `npm run test` and `npm run build`. The optional PostgreSQL integration tests use the Vercel handler and the real schema behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and both schemas applied. They exercise separate users, concurrent requests, repeat saves, scheduling, private chat, cancellation, and guest isolation.

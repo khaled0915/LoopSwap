@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import { accountClient } from '../lib/supabase'
+
+type View = 'signin' | 'signup' | 'forgot'
+
+export function Account({ demo }: { demo: () => void }) {
+  const [view, setView] = useState<View>('signin')
+  const [email,setEmail] = useState('')
+  const [password,setPassword] = useState('')
+  const [name,setName] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [issue,setIssue] = useState('')
+  const [notice,setNotice] = useState('')
+  const titles = { signin: 'Sign in', signup: 'Create an account', forgot: 'Reset your password' }
+  function show(next: View) {
+    setView(next)
+    setIssue('')
+    setNotice('')
+    setPassword('')
+  }
+  return <>
+    <h1>{titles[view]}</h1>
+    {!accountClient ? <p className="notice">Accounts are unavailable. You can still try the demo.</p> : <form
+      onSubmit={async e => {
+        e.preventDefault()
+        if (!accountClient || busy) return
+        setBusy(true)
+        setIssue('')
+        setNotice('')
+        try {
+          if (view === 'forgot') {
+            const { error } = await accountClient.auth.resetPasswordForEmail(email.trim(), {
+              redirectTo: location.origin + '/auth/recovery',
+            })
+            if (error) throw error
+            setNotice('If an account exists, check your email for a password reset link.')
+          } else if (view === 'signup') {
+            const { data, error } = await accountClient.auth.signUp({
+              email: email.trim(), password, options: { data: { display_name: name.trim() } },
+            })
+            if (error) throw error
+            if (!data.session) setNotice('Check your inbox to finish signing up.')
+          } else {
+            const { error } = await accountClient.auth.signInWithPassword({ email: email.trim(), password })
+            if (error) throw error
+          }
+        } catch (e) {
+          setIssue(e instanceof Error ? e.message : 'Could not reach the sign-in service.')
+        } finally { setBusy(false) }
+      }}>
+      {view === 'signup' && <label>Display name<input value={name} minLength={2} maxLength={40} required
+        autoComplete="nickname" onChange={e=>setName(e.target.value)} /></label>}
+      <label>Email<input type="email" value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
+      {view !== 'forgot' && <label>Password<input type="password" value={password} required minLength={view === 'signup' ? 8 : undefined}
+        autoComplete={view === 'signup' ? 'new-password' : 'current-password'} onChange={e=>setPassword(e.target.value)} /></label>}
+      {issue && <p className="notice" role="alert">{issue}</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
+      <button className="action" disabled={busy}>{busy ? 'Working…' : view === 'forgot' ? 'Send reset link' : titles[view]}</button>
+      <div className="chips">
+        {view !== 'signin' && <button type="button" onClick={()=>show('signin')}>Back to sign in</button>}
+        {view === 'signin' && <button type="button" onClick={()=>show('signup')}>Create an account</button>}
+        {view === 'signin' && <button type="button" onClick={()=>show('forgot')}>Forgot password?</button>}
+      </div>
+    </form>}
+    <button className="secondary full" onClick={demo}>Try Demo</button>
+  </>
+}
+
+export function Recovery({ active, done }: { active: boolean; done: () => void }) {
+  const [password,setPassword] = useState('')
+  const [issue,setIssue] = useState('')
+  const [busy,setBusy] = useState(false)
+  return <>
+    <h1>Set a new password</h1>
+    {!active ? <p className="notice">This reset link has expired or was opened in a different browser. Request a new link.</p> : <form
+      onSubmit={async e => {
+        e.preventDefault()
+        if (!accountClient || busy) return
+        setBusy(true)
+        setIssue('')
+        try {
+          const { error } = await accountClient.auth.updateUser({ password })
+          if (error) throw error
+          done()
+        } catch (e) {
+          setIssue(e instanceof Error ? e.message : 'Could not update your password.')
+        } finally { setBusy(false) }
+      }}>
+      <label>New password<input type="password" value={password} required minLength={8}
+        autoComplete="new-password" onChange={e=>setPassword(e.target.value)} /></label>
+      <button className="action" disabled={busy}>Save password</button>
+      {issue && <p className="notice" role="alert">{issue}</p>}
+    </form>}
+    <button className="secondary account-back" onClick={done}>Back to LoopSwap</button>
+  </>
+}

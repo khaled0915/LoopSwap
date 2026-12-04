@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '../App'
-import { seed } from '../lib/market'
+import { seed } from '../lib/skillExchange'
 import { ConnectionError, load, save, type Snapshot } from '../lib/supabase'
 
 vi.mock('../lib/supabase', async importOriginal => ({
@@ -12,9 +12,10 @@ vi.mock('../lib/supabase', async importOriginal => ({
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear() })
 
-it('preserves the draft through an uncertain cloud write and reopens the cloud market on reconnect', async () => {
+it('preserves the draft through an uncertain cloud write and reopens the exchange on reconnect', async () => {
   vi.stubGlobal('scrollTo', () => {})
   history.replaceState(null, '', '/#post')
+  sessionStorage.setItem('loopswap.mode','guest')
   const snapshot = { revision: 1, market: seed() }
   let finishRead!: (snapshot: Snapshot) => void
   vi.mocked(load).mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve }))
@@ -29,7 +30,7 @@ it('preserves the draft through an uncertain cloud write and reopens the cloud m
   await screen.findByRole('button', { name: 'Reconnect to Supabase' })
   expect(screen.getByText('Local Fallback')).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toContain('Cloud save could not be confirmed')
-  expect(vi.mocked(load)).toHaveBeenCalledWith('Local demo', snapshot.market)
+  await waitFor(() => expect(vi.mocked(load)).toHaveBeenCalledWith('Local demo', snapshot.market))
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }))
   expect(screen.queryByRole('alert')).toBeNull()
   expect((await screen.findByLabelText('Offered skill') as HTMLInputElement).value).toBe('Testing')

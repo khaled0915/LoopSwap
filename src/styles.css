@@ -16,6 +16,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .db-badge { border-radius: 20px; padding: 3px 7px; font-size: 11px; letter-spacing: 0; background: #eeede7; color: #4b474d; }
 .db-badge[data-source="Live DB"] { background: #def7e8; color: #065f46; }
 .db-badge[data-source="Local Fallback"] { background: #fef3c7; color: #92400e; }
+.db-badge[data-source="Disconnected"] { background: #fef3c7; color: #92400e; }
 .persona select { appearance: none; padding: 0 24px; position: absolute; inset: 0; width: 100%; cursor: pointer; font-size: 13px; font-weight: 650; }
 .persona { width: 104px; min-height: 46px; justify-content: flex-end; }
 .persona > svg { pointer-events: none; }
@@ -73,6 +74,22 @@ fieldset, .form-grid > * { min-width: 0; }
 .meta, details code { font-size: 13px; color: #605b65; }
 details summary { font-weight: 700; padding: 10px 0; min-height: 44px; }
 details pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f4f7; border-radius: 10px; padding: 8px; font-size: 12px; margin: 8px 0; }
+.full { width: 100%; }
+.mode-bar, .mode-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mode-bar { margin-bottom: 15px; justify-content: space-between; font-size: 12px; color: #615a6c; }
+.mode-actions { margin-left: auto; }
+.current-profile { max-width: 48%; overflow-wrap: anywhere; text-align: right; font-weight: 650; }
+.account-back { margin-top: 16px; }
+.coordination-panel { margin-top: 12px; padding: 12px; border-radius: 14px; background: #faf7ff; }
+.coordination-panel > p, .coordination-panel form { margin-top: 8px; font-size: 14px; }
+.coordination-panel label + label { margin-top: 10px; }
+.meetup-link { display: inline-flex; align-items: center; margin-top: 8px; }
+.chat-list { max-height: 36dvh; overflow-y: auto; margin-top: 6px; }
+.chat-list li { border-top: 1px solid #e7e1ed; padding: 8px 0; font-size: 13px; }
+.chat-list li p { white-space: pre-wrap; }
+.chat-list time { display: block; color: #615a6c; font-size: 11px; }
+main textarea { width: 100%; min-height: 52px; margin-top: 5px; border: 1px solid #cbc9c0;
+  border-radius: 10px; padding: 8px 10px; background: white; font-size: 16px; resize: vertical; }
 .connection-banner { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 12px 14px; border: 1px solid #d7c698; background: #faf2dc; border-radius: 14px; color: #504323; }
 .connection-banner > svg { flex: none; margin-top: 2px; }
 .connection-banner p { margin: 3px 0; font-size: 14px; }

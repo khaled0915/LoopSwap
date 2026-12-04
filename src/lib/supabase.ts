@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { seed, uuid, type Market } from './market'
+import { seed, uuid, type ExchangeState } from './skillExchange'
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
@@ -8,7 +8,7 @@ function configuredClient() {
   if (!url || !key) return null
   try {
     return createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'loopswap.guest.auth' },
     })
   } catch (error) {
     console.error(error instanceof Error ? error.message : error)
@@ -18,8 +18,11 @@ function configuredClient() {
 
 const supabase = configuredClient()
 export const isSupabaseConfigured = supabase !== null
+export const accountClient = url && key && supabase ? createClient(url,key, {
+  auth: { storageKey: 'loopswap.account.auth.' + new URL(url).host, flowType: 'pkce' },
+}) : null
 
-export interface Snapshot { revision: number; market: Market }
+export interface Snapshot { revision: number; market: ExchangeState }
 export type Source = 'Supabase' | 'Local demo'
 const localKey = 'loopswap.market.v1'
 
@@ -53,7 +56,7 @@ function demoId() {
   return id
 }
 
-export async function save(source: Source, snapshot: Snapshot, market: Market, reset = false): Promise<Snapshot> {
+export async function save(source: Source, snapshot: Snapshot, market: ExchangeState, reset = false): Promise<Snapshot> {
   let revision = snapshot.revision + 1
   if (source === 'Supabase') {
     const data = await rpc('loopswap_save', {
@@ -68,7 +71,7 @@ export async function save(source: Source, snapshot: Snapshot, market: Market, r
   return { revision, market }
 }
 
-export async function load(source: Source, fallbackMarket?: Market): Promise<Snapshot> {
+export async function load(source: Source, fallbackExchange?: ExchangeState): Promise<Snapshot> {
   if (source === 'Supabase') {
     const data = await rpc('loopswap_read', { p_demo: demoId() })
     if (data) return data as Snapshot
@@ -76,7 +79,7 @@ export async function load(source: Source, fallbackMarket?: Market): Promise<Sna
     const previous = localStorage.getItem(localKey)
     if (previous) return JSON.parse(previous) as Snapshot
   }
-  const market = fallbackMarket ?? seed()
+  const market = fallbackExchange ?? seed()
   try {
     return await save(source, { revision: 0, market }, market)
   } catch (e) {

@@ -1,6 +1,5 @@
--- Permissive RLS is intentional for the ACC competition demo. Both anon and
--- authenticated clients have full CRUD access to the four demo tables.
--- Use a dedicated project with synthetic demo data.
+-- Legacy ACC demo data. The two capability-scoped RPCs let each browser run
+-- an isolated skill exchange. Direct table access is disabled for browser roles.
 begin;
 create table if not exists public.demo_markets (
   id uuid primary key, revision bigint not null default 0
@@ -36,27 +35,24 @@ create table if not exists public.ring_members (
   foreign key (demo_id,intent_id) references public.swap_intents(demo_id,id),
   foreign key (demo_id,user_id) references public.profiles(demo_id,id)
 );
+alter table public.demo_markets add column if not exists coordination jsonb not null default '{}'::jsonb;
+alter table public.swap_intents drop constraint if exists swap_intents_status_check;
+alter table public.swap_intents add constraint swap_intents_status_check check (status in ('open','in_ring','completed','withdrawn'));
+alter table public.swap_rings drop constraint if exists swap_rings_status_check;
+alter table public.swap_rings add constraint swap_rings_status_check check (status in ('proposed','locked','completed','cancelled'));
+alter table public.ring_members drop constraint if exists ring_members_intent_id_key;
 alter table public.demo_markets enable row level security;
 alter table public.profiles enable row level security;
 alter table public.swap_intents enable row level security;
 alter table public.swap_rings enable row level security;
 alter table public.ring_members enable row level security;
-revoke all on public.demo_markets from public, anon, authenticated;
-grant select, insert, update, delete on public.profiles, public.swap_intents,
-  public.swap_rings, public.ring_members to anon, authenticated;
+revoke all on public.demo_markets, public.profiles, public.swap_intents,
+  public.swap_rings, public.ring_members from public, anon, authenticated;
 
 drop policy if exists acc_demo_crud on public.profiles;
-create policy acc_demo_crud on public.profiles as permissive for all
-  to anon, authenticated using (true) with check (true);
 drop policy if exists acc_demo_crud on public.swap_intents;
-create policy acc_demo_crud on public.swap_intents as permissive for all
-  to anon, authenticated using (true) with check (true);
 drop policy if exists acc_demo_crud on public.swap_rings;
-create policy acc_demo_crud on public.swap_rings as permissive for all
-  to anon, authenticated using (true) with check (true);
 drop policy if exists acc_demo_crud on public.ring_members;
-create policy acc_demo_crud on public.ring_members as permissive for all
-  to anon, authenticated using (true) with check (true);
 
 create or replace function public.loopswap_read(p_demo uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -69,7 +65,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
       from public.swap_intents where demo_id=d.id), '[]'::jsonb),
     'rings', coalesce((select jsonb_agg(jsonb_build_object('id',r.id,'status',r.status,'members',
       (select jsonb_agg(jsonb_build_object('intentId',intent_id,'accepted',accepted,'completed',completed)
-        order by position) from public.ring_members where ring_id=r.id)) order by r.created_at,r.id)
+        order by position) from public.ring_members where ring_id=r.id))
+        || coalesce(d.coordination -> r.id::text, '{}'::jsonb) order by r.created_at,r.id)
       from public.swap_rings r where r.demo_id=d.id), '[]'::jsonb)
   )) from public.demo_markets d where d.id=p_demo;
 $$;
@@ -80,7 +77,12 @@ returns bigint language plpgsql security definer set search_path = public, pg_te
 declare next_revision bigint;
 begin
   insert into public.demo_markets(id) values (p_demo) on conflict do nothing;
-  update public.demo_markets set revision=revision+1 where id=p_demo and revision=p_revision
+  update public.demo_markets set revision=revision+1, coordination=coalesce((
+    select jsonb_object_agg(r->>'id',
+      coalesce(coordination -> (r->>'id'), '{}'::jsonb) ||
+      jsonb_strip_nulls(jsonb_build_object('meetup',r->'meetup','messages',r->'messages')))
+    from jsonb_array_elements(p_market->'rings') r
+  ), '{}'::jsonb) where id=p_demo and revision=p_revision
     returning revision into next_revision;
   if next_revision is null then raise exception 'Demo changed. Refresh and retry.' using errcode='40001'; end if;
 

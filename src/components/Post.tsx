@@ -1,13 +1,13 @@
 import { previewRing } from '../lib/cycleEngine'
-import { kinds, makePost, skills, spots, type Draft, type Profile } from '../lib/market'
-import type { Demo } from '../lib/useMarket'
+import { kinds, makePost, skills, spots, type Draft, type Profile } from '../lib/skillExchange'
+import type { Demo } from '../lib/useDemoExchange'
 
 interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Draft) => void; id: string; posted: () => void }
 
 export function Post({ demo, profile, draft, update, id, posted }: Props) {
   const post = makePost(profile, draft, id)
   const valid = !!post.needSkill && !!post.offerSkill && post.needSkill !== post.offerSkill && !!post.slot.trim()
-  const preview = valid && previewRing(demo.market.intents, post)
+  const preview = valid && previewRing(demo.exchange.intents, post,demo.exchange.busyUserIds)
   function set<K extends keyof Draft>(field: K, value: Draft[K]) { update({ ...draft, [field]: value }) }
   return <>
     <p className="eyebrow">Swap intent</p><h1>Post a swap</h1>
@@ -32,9 +32,10 @@ export function Post({ demo, profile, draft, update, id, posted }: Props) {
       </div>
       <label>Available time<input value={draft.slot} required maxLength={64} onChange={e => set('slot', e.target.value)} /></label>
       <p className={preview ? 'notice match' : 'notice'} role="status">{preview
-        ? `This post will immediately close a ${preview.intentIds.length}-way Swap Ring!`
+        ? demo.guest ? `This post will immediately close a ${preview.intentIds.length}-way Swap Ring!`
+          : `This post could close a ${preview.intentIds.length}-way Swap Ring.`
         : valid ? 'Your post will be available for a future ring.' : 'Choose two different skills and an available time.'}</p>
-      <button className="action" disabled={!valid || !demo.ready || demo.busy}>Post intent</button>
+      <button className="action" disabled={!valid || !demo.writable}>Post intent</button>
     </form>
   </>
 }

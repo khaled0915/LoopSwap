@@ -10,6 +10,7 @@ describe('mobile shell', () => {
     history.replaceState(null, '', '/')
     localStorage.clear()
     sessionStorage.clear()
+    sessionStorage.setItem('loopswap.mode','guest')
     vi.stubGlobal('scrollTo', () => {})
   })
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -56,8 +57,8 @@ describe('mobile shell', () => {
     }
     await screen.findByText('completed', { exact: true })
     await openTab('Engine & Demo', 'Engine & Demo')
-    fireEvent.click(screen.getByRole('button', { name: /Reset to Stuck Market/ }))
-    await screen.findByText('Stuck market restored. Four requests are open.')
+    fireEvent.click(screen.getByRole('button', { name: /Reset Demo Requests/ }))
+    await screen.findByText('Demo requests restored. Four requests are open.')
     await openTab('Rings', 'Swap rings')
     expect(screen.queryByRole('heading', { name: '3-way Swap Ring' })).toBeNull()
     app.unmount()

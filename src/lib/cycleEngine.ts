@@ -7,7 +7,7 @@ export interface SwapIntent {
   courseCode?: string
   slot: string
   durationMins: 20 | 30 | 45
-  status: 'open' | 'in_ring' | 'completed'
+  status: 'open' | 'in_ring' | 'completed' | 'withdrawn'
 }
 
 export interface SwapRing {
@@ -115,11 +115,11 @@ export function findSwapRings(intents: readonly SwapIntent[]): MatchReport {
 }
 
 /** Members in an unfinished ring cannot take another seat through a second post. */
-export function availableIntents(intents: readonly SwapIntent[]) {
-  const booked = new Set(intents.filter(i => i.status === 'in_ring').map(i => i.userId))
+export function availableIntents(intents: readonly SwapIntent[], busyUserIds: readonly string[] = []) {
+  const booked = new Set([...busyUserIds, ...intents.filter(i => i.status === 'in_ring').map(i => i.userId)])
   return intents.filter(i => i.status === 'open' && !booked.has(i.userId))
 }
 
-export function previewRing(intents: readonly SwapIntent[], post: SwapIntent) {
-  return findSwapRings(availableIntents([...intents, post])).rings.find(r => r.intentIds.includes(post.id))
+export function previewRing(intents: readonly SwapIntent[], post: SwapIntent, busyUserIds?: readonly string[]) {
+  return findSwapRings(availableIntents([...intents, post], busyUserIds)).rings.find(r => r.intentIds.includes(post.id))
 }

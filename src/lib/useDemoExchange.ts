@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { seed, transition, type Command } from './market'
+import { seed, transition, type Command } from './skillExchange'
 import { ConnectionError, isSupabaseConfigured, load, save, SupabaseQueryError, type Snapshot, type Source } from './supabase'
 
-export function useMarket() {
+export function useDemoExchange() {
   const [source, setSource] = useState<Source>(() =>
     isSupabaseConfigured && sessionStorage.getItem('loopswap.source') !== 'Local demo' ? 'Supabase' : 'Local demo')
   const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ revision: 0, market: seed() }))
@@ -92,7 +92,8 @@ export function useMarket() {
     setReadError('')
     setAttempt(n => n + 1)
   }
-  return { market: snapshot.market, ready: !!snapshot.revision, busy, source, error, readError, dispatch,
-    dismiss: () => setError(''), changeSource, retry }
+  return { exchange: snapshot.market, ready: !!snapshot.revision, busy, source, error, readError, dispatch,
+    dismiss: () => setError(''), changeSource, retry, guest: true as const, canRunDemo: true,
+    writable: !!snapshot.revision && !busy }
 }
-export type Demo = ReturnType<typeof useMarket>
+export type Demo = ReturnType<typeof useDemoExchange> | ReturnType<typeof import('./useCampusExchange').useCampusExchange>
