@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import App from '../App'
+import { seed } from '../lib/market'
+import { ConnectionError, load, save, type Snapshot } from '../lib/supabase'
+
+vi.mock('../lib/supabase', async importOriginal => ({
+  ...await importOriginal<typeof import('../lib/supabase')>(),
+  supabase: {}, load: vi.fn(), save: vi.fn(),
+}))
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear() })
+
+it('preserves the draft through an uncertain cloud write and reopens the cloud market on reconnect', async () => {
+  vi.stubGlobal('scrollTo', () => {})
+  history.replaceState(null, '', '/#post')
+  const snapshot = { revision: 1, market: seed() }
+  let finishRead!: (snapshot: Snapshot) => void
+  vi.mocked(load).mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve }))
+    .mockResolvedValue(snapshot)
+  vi.mocked(save).mockRejectedValueOnce(new ConnectionError())
+  render(<App />)
+  expect(screen.getByRole('status', { name: 'Loading Post' })).toBeTruthy()
+  await act(async () => finishRead(snapshot))
+  fireEvent.change(screen.getByLabelText('Offered skill'), { target: { value: 'Testing' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post intent' }))
+  await screen.findByRole('button', { name: 'Reconnect to Supabase' })
+  expect(screen.getByRole('alert').textContent).toContain('Cloud save could not be confirmed')
+  expect(vi.mocked(load)).toHaveBeenCalledWith('Local demo', snapshot.market)
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect((await screen.findByLabelText('Offered skill') as HTMLInputElement).value).toBe('Testing')
+  fireEvent.click(screen.getByRole('button', { name: 'Reconnect to Supabase' }))
+  await screen.findByRole('button', { name: 'Post intent' })
+  expect(screen.queryByText('Using local demo')).toBeNull()
+  expect(vi.mocked(save)).toHaveBeenCalledTimes(1)
+})

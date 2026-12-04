@@ -113,3 +113,13 @@ export function findSwapRings(intents: readonly SwapIntent[]): MatchReport {
     canonicalCycles: cycles.map(({ members }) => members.map(member => member.id)),
   }
 }
+
+/** Members in an unfinished ring cannot take another seat through a second post. */
+export function availableIntents(intents: readonly SwapIntent[]) {
+  const booked = new Set(intents.filter(i => i.status === 'in_ring').map(i => i.userId))
+  return intents.filter(i => i.status === 'open' && !booked.has(i.userId))
+}
+
+export function previewRing(intents: readonly SwapIntent[], post: SwapIntent) {
+  return findSwapRings(availableIntents([...intents, post])).rings.find(r => r.intentIds.includes(post.id))
+}

@@ -3,3 +3,6 @@ dist/
 *.tsbuildinfo
 /agents.md
 /spec.md
+.env
+.env.*.local
+.env.local

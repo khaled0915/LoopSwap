@@ -1,0 +1,40 @@
+import { previewRing } from '../lib/cycleEngine'
+import { kinds, makePost, skills, spots, type Draft, type Profile } from '../lib/market'
+import type { Demo } from '../lib/useMarket'
+
+interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Draft) => void; id: string; posted: () => void }
+
+export function Post({ demo, profile, draft, update, id, posted }: Props) {
+  const post = makePost(profile, draft, id)
+  const valid = !!post.needSkill && !!post.offerSkill && post.needSkill !== post.offerSkill && !!post.slot.trim()
+  const preview = valid && previewRing(demo.market.intents, post)
+  function set<K extends keyof Draft>(field: K, value: Draft[K]) { update({ ...draft, [field]: value }) }
+  return <>
+    <p className="eyebrow">Swap intent</p><h1>Post a swap</h1>
+    <form onSubmit={async e => {
+      e.preventDefault()
+      if (valid && await demo.dispatch({ type: 'post', post })) posted()
+    }}>
+      {(['offerSkill','needSkill'] as const).map(field => <fieldset key={field}>
+        <legend>{field === 'offerSkill' ? 'I Can Help With' : 'I Need Help With'}</legend>
+        <div className="chips">{skills.map(s => <button key={s} type="button" aria-pressed={draft[field].toLowerCase() === s.toLowerCase()}
+          onClick={() => set(field, s)}>{s}</button>)}</div>
+        <input aria-label={field === 'offerSkill' ? 'Offered skill' : 'Requested skill'} value={draft[field]} required maxLength={48}
+          placeholder="Or type a skill" onChange={e => set(field, e.target.value)} />
+      </fieldset>)}
+      <div className="form-grid">
+        <label>Duration<select value={draft.durationMins} onChange={e => set('durationMins', Number(e.target.value) as Draft['durationMins'])}>
+          {[20,30,45].map(n => <option key={n} value={n}>{n} minutes</option>)}</select></label>
+        <label>Campus spot<select value={draft.campusSpot} onChange={e => set('campusSpot', e.target.value)}>
+          {spots.map(s => <option key={s}>{s}</option>)}</select></label>
+        <label>Course (optional)<input maxLength={24} value={draft.courseCode ?? ''} placeholder="CSE305" onChange={e => set('courseCode', e.target.value)} /></label>
+        <label>Request type<select value={draft.kind} onChange={e => set('kind', e.target.value as Draft['kind'])}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
+      </div>
+      <label>Available time<input value={draft.slot} required maxLength={64} onChange={e => set('slot', e.target.value)} /></label>
+      <p className={preview ? 'notice match' : 'notice'} role="status">{preview
+        ? `This post will immediately close a ${preview.intentIds.length}-way Swap Ring!`
+        : valid ? 'Your post will be available for a future ring.' : 'Choose two different skills and an available time.'}</p>
+      <button className="action" disabled={!valid || !demo.ready || demo.busy}>Post intent</button>
+    </form>
+  </>
+}
