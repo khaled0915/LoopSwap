@@ -23,6 +23,7 @@ export type QuickHelpSessionCommand = SessionTarget & (
   | { type: 'proposeMeetup'; meetup: MeetupDraft }
   | { type: 'confirmMeetup'; meetupId: string }
   | { type: 'sendMessage'; text: string }
+  | { type: 'relayHelp'; note: string }
   | { type: 'startSession' | 'markHelpProvided' | 'confirmResolved' | 'requestMoreHelp' }
 )
 
@@ -30,29 +31,36 @@ export type QuickHelpCommand =
   | { type: 'createRequest'; helpRequestId: string; request: QuickHelpDraft }
   | { type: 'setAvailability'; availability: QuickHelpAvailability }
   | { type: 'claimRequest'; helpRequestId: string }
+  | { type: 'cancelRequest'; helpRequestId: string }
   | { type: 'acceptClaim' | 'declineClaim'; helpRequestId: string; claimId: string }
   | QuickHelpSessionCommand
 
 export type QuickHelpEvent = 'created' | 'claimed' | 'accepted' | 'declined' | 'meetup_proposed'
-  | 'scheduled' | 'started' | 'help_provided' | 'needs_more_help' | 'resolved'
+  | 'scheduled' | 'started' | 'help_provided' | 'needs_more_help' | 'resolved' | 'relayed' | 'cancelled'
 
 export type QuickHelpSession = {
-  status: 'awaiting_meetup' | 'scheduled' | 'in_progress' | 'help_provided' | 'resolved'
+  status: 'awaiting_meetup' | 'scheduled' | 'in_progress' | 'help_provided' | 'resolved' | 'relayed' | 'cancelled'
   meetup: Meetup | null
   sharedWindow: Pick<QuickHelpAvailability, 'availableFrom' | 'availableUntil'> | null
   messages: ChatMessage[]
-  history: { id: string; type: QuickHelpEvent; at: string }[]
+  history: { id: string; type: QuickHelpEvent; at: string; note: string | null }[]
 }
+
+export type QuickHelpPastSession = { claimId: string; helperName: string; session: QuickHelpSession }
 
 export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   id: string
   requesterId: string
   requesterName: string
   description: string | null
-  status: 'open' | 'claimed' | 'accepted' | 'expired' | 'resolved'
+  status: 'open' | 'claimed' | 'accepted' | 'expired' | 'resolved' | 'cancelled'
+  canClaim: boolean
+  relayed: boolean
+  handoffNote: string | null
   claim: { id: string; helperId: string; helperName: string; status: 'pending' | 'accepted' } | null
   recommendations: { id: string; name: string; reasons: string[] }[]
   session: QuickHelpSession | null
+  pastSessions: QuickHelpPastSession[]
 }
 
 export type QuickHelpSnapshot = {

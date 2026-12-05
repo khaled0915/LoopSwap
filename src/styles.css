@@ -89,7 +89,7 @@ details pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f4f
 .chat-list li p { white-space: pre-wrap; }
 .chat-list time { display: block; color: #615a6c; font-size: 11px; }
 .help-card .card-head { flex-wrap: wrap; align-items: baseline; }
-.help-card > .help-description { white-space: pre-wrap; }
+.help-card .help-description { white-space: pre-wrap; }
 .help-list li { border-top: 1px solid #deddd5; padding: 8px 0; }
 main textarea { width: 100%; min-height: 52px; margin-top: 5px; border: 1px solid #cbc9c0;
   border-radius: 10px; padding: 8px 10px; background: white; font-size: 16px; resize: vertical; }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatDhaka } from '../lib/dhakaTime'
-import type { QuickHelpEvent, QuickHelpRequestView, QuickHelpSession } from '../lib/quickHelpContract'
+import type { QuickHelpEvent, QuickHelpPastSession, QuickHelpRequestView, QuickHelpSession } from '../lib/quickHelpContract'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { ChatPanel, MeetupForm, MeetupTime } from './CoordinationFields'
 
@@ -10,6 +10,8 @@ export const quickHelpSessionLabels: Record<QuickHelpSession['status'], string> 
   in_progress: 'In progress',
   help_provided: 'Waiting for requester confirmation',
   resolved: 'Resolved',
+  relayed: 'Relayed',
+  cancelled: 'Cancelled',
 }
 
 const eventLabel: Record<QuickHelpEvent, string> = {
@@ -17,6 +19,46 @@ const eventLabel: Record<QuickHelpEvent, string> = {
   declined: 'Requester declined the claim', meetup_proposed: 'Meetup proposed', scheduled: 'Meetup confirmed',
   started: 'Session started', help_provided: 'Helper marked assistance provided', needs_more_help: 'Requester asked for more help',
   resolved: 'Requester confirmed resolution',
+  relayed: 'Helper handed off the request',
+  cancelled: 'Requester cancelled the request',
+}
+
+function SessionHistory({ session }: { session: QuickHelpSession }) {
+  return <details className="coordination-panel"><summary>Session history</summary>
+    <ol className="chat-list">{session.history.map(event => <li key={event.id}>
+      {eventLabel[event.type]} <time dateTime={event.at}>{formatDhaka(event.at)}</time>
+      {event.note && <p>{event.note}</p>}
+    </li>)}</ol>
+  </details>
+}
+
+function RelayForm({ relay, writable }: { relay: (note: string) => Promise<boolean>; writable: boolean }) {
+  const [editing,setEditing] = useState(false)
+  const [note,setNote] = useState('')
+  if (!editing) return <button className="secondary" disabled={!writable} onClick={() => setEditing(true)}>Relay to another helper</button>
+  return <form className="coordination-panel" onSubmit={async e => {
+    e.preventDefault()
+    if (await relay(note)) { setNote(''); setEditing(false) }
+  }}>
+    <h3>Hand off this request</h3>
+    <p className="meta">Share what you tried and what the next helper should check. The requester can read your note. Chat stays with this session’s participants.</p>
+    <label>Handoff note<textarea required maxLength={600} rows={3} value={note} onChange={e => setNote(e.target.value)} /></label>
+    <button className="action" disabled={!writable || !note.trim()}>Send handoff and release</button>
+    <button className="secondary" type="button" onClick={() => setEditing(false)}>Keep helping</button>
+  </form>
+}
+
+export function QuickHelpArchive({ record, requesterId, requesterName }: {
+  record: QuickHelpPastSession; requesterId: string; requesterName: string
+}) {
+  const { session, helperName } = record
+  return <details className="coordination-panel">
+    <summary>{quickHelpSessionLabels[session.status]} session with {helperName}</summary>
+    {session.meetup && <MeetupTime meetup={session.meetup} memberCount={2} />}
+    <ChatPanel title="Previous session chat" messages={session.messages} writable={false}
+      name={id => id === requesterId ? requesterName : helperName} />
+    <SessionHistory session={session} />
+  </details>
 }
 
 export function QuickHelpSessionPanel({ request, connection, userId }: {
@@ -61,10 +103,8 @@ export function QuickHelpSessionPanel({ request, connection, userId }: {
     <ChatPanel title="Quick Help chat" messages={session.messages} writable={connection.writable}
       name={id => id === request.requesterId ? request.requesterName : claim.helperName}
       send={status === 'resolved' ? undefined : text => connection.dispatch({ ...target, type: 'sendMessage', text })} />
-    <details className="coordination-panel"><summary>Session history</summary>
-      <ol className="chat-list">{session.history.map(event => <li key={event.id}>
-        {eventLabel[event.type]} <time dateTime={event.at}>{formatDhaka(event.at)}</time>
-      </li>)}</ol>
-    </details>
+    {!requester && status !== 'resolved' && <RelayForm writable={connection.writable}
+      relay={note => connection.dispatch({ ...target, type: 'relayHelp', note })} />}
+    <SessionHistory session={session} />
   </>
 }

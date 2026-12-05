@@ -38,7 +38,7 @@ create index if not exists quick_help_available_helpers
 alter table loopswap.quick_help_events drop constraint if exists quick_help_events_event_type_check;
 alter table loopswap.quick_help_events add constraint quick_help_events_event_type_check
   check (event_type in ('created', 'claimed', 'accepted', 'declined', 'meetup_proposed', 'scheduled',
-    'started', 'help_provided', 'needs_more_help', 'resolved'));
+    'started', 'help_provided', 'needs_more_help', 'resolved', 'relayed', 'cancelled'));
 
 do $$ declare table_name text; begin
   foreach table_name in array array['quick_help_sessions', 'quick_help_messages'] loop

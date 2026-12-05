@@ -219,6 +219,101 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(await send(firstHelper,chat)).toHaveProperty('status',409)
   })
 
+  it('relays twice, finds new claimants, and keeps each assignment chat private', async () => {
+    const helpRequestId = uuid()
+    const draft = { ...request(), topic: topic + ' relay' }
+    const get = (data: QuickHelpSnapshot) => data.requests.find(item => item.id === helpRequestId)!
+    const declare = (userId: string) => snapshot(send(userId,{ type:'setAvailability', availability:draft }))
+    const claimRequest = { type:'claimRequest',helpRequestId }
+    await declare(firstHelper)
+    await snapshot(send(requester,{ type:'createRequest',helpRequestId,request:draft }))
+    const first = get(await snapshot(send(firstHelper,claimRequest))).claim!
+    const firstTarget = { helpRequestId, claimId:first.id }
+    const relay = { ...firstTarget, type:'relayHelp', note:'First handoff. Check the listener registration.' }
+    expect(await send(firstHelper,relay)).toHaveProperty('status',404)
+    await snapshot(send(requester,{ ...firstTarget,type:'acceptClaim' }))
+    expect(await send(requester,relay)).toHaveProperty('status',403)
+    expect(await send(showcase,relay)).toHaveProperty('status',404)
+    expect(await send(firstHelper,{ ...relay,note:'  ' })).toHaveProperty('status',400)
+    expect(await send(firstHelper,{ ...relay,note:'x'.repeat(601) })).toHaveProperty('status',400)
+    const firstText = 'Private discussion with the first helper.'
+    await snapshot(send(firstHelper,{ ...firstTarget,type:'sendMessage',text:firstText }))
+    const relayKey = uuid()
+    await Promise.all([snapshot(send(firstHelper,relay,relayKey)),snapshot(send(firstHelper,relay,relayKey))])
+    const open = get(await snapshot(send(requester)))
+    expect(open).toMatchObject({status:'open',relayed:true,claim:null,session:null,handoffNote:relay.note})
+    expect(open.recommendations).toEqual([])
+    const previous = get(await snapshot(send(firstHelper)))
+    expect(previous.canClaim).toBe(false)
+    expect(previous.pastSessions[0].session).toMatchObject({
+      status:'relayed',messages:[expect.objectContaining({text:firstText})],
+    })
+    expect(previous.pastSessions[0].session.history.filter(event => event.type==='relayed'))
+      .toEqual([expect.objectContaining({note:relay.note})])
+    expect(await send(firstHelper,claimRequest)).toHaveProperty('status',403)
+    expect(await send(firstHelper,{ ...firstTarget,type:'sendMessage',text:'Too late' })).toHaveProperty('status',404)
+
+    const nextHelpers = [secondHelper,otherStudent]
+    await Promise.all(nextHelpers.map(declare))
+    const discover = get(await snapshot(send(secondHelper)))
+    expect(discover).toMatchObject({canClaim:true,relayed:true,handoffNote:null,description:null,pastSessions:[]})
+    expect(get(await snapshot(send(requester))).recommendations.map(helper => helper.id).sort()).toEqual([...nextHelpers].sort())
+    const race = await Promise.all(nextHelpers.map(userId => send(userId,claimRequest)))
+    expect(race.map(response => response.status).sort()).toEqual([200,409])
+    const winner = race.findIndex(response => response.ok)
+    const second = nextHelpers[winner]
+    const third = nextHelpers[1-winner]
+    const pending = get(await snapshot(race[winner]))
+    const secondTarget = { helpRequestId,claimId:pending.claim!.id }
+    expect(pending).toMatchObject({handoffNote:null,description:null,session:null,pastSessions:[]})
+    await snapshot(send(requester,{ ...secondTarget,type:'acceptClaim' }))
+    const accepted = get(await snapshot(send(second)))
+    expect(accepted).toMatchObject({
+      handoffNote:relay.note,description:draft.description,session:{messages:[]},pastSessions:[],
+    })
+    const formerHelper = get(await snapshot(send(firstHelper)))
+    expect(formerHelper).toMatchObject({handoffNote:null,claim:null,session:null})
+    expect(formerHelper.pastSessions.map(record => record.claimId)).toEqual([first.id])
+    const secondText = 'Private discussion with the second helper.'
+    await snapshot(send(second,{ ...secondTarget,type:'sendMessage',text:secondText }))
+    const finalNote = 'Second handoff. Reproduce it in the browser console.'
+    await snapshot(send(second,{ ...secondTarget,type:'relayHelp',note:finalNote }))
+    expect(get(await snapshot(send(requester))).recommendations.map(helper => helper.id)).toEqual([third])
+
+    const finalClaim = get(await snapshot(send(third,claimRequest))).claim!
+    await snapshot(send(requester,{ helpRequestId,claimId:finalClaim.id,type:'acceptClaim' }))
+    const takeover = get(await snapshot(send(third)))
+    expect(takeover).toMatchObject({handoffNote:finalNote,session:{messages:[]},pastSessions:[]})
+    expect(JSON.stringify(takeover)).not.toContain(relay.note)
+    expect(JSON.stringify(takeover)).not.toContain(firstText)
+    expect(JSON.stringify(takeover)).not.toContain(secondText)
+
+    const cancel = { helpRequestId,type:'cancelRequest' }
+    expect(await send(third,cancel)).toHaveProperty('status',404)
+    const cancelled = get(await snapshot(send(requester,cancel)))
+    expect(cancelled).toMatchObject({status:'cancelled',session:null,claim:null,canClaim:false,recommendations:[]})
+    expect(cancelled.pastSessions.map(record => record.session.status)).toEqual(['cancelled','relayed','relayed'])
+    expect(get(await snapshot(send(third))).pastSessions).toEqual([
+      expect.objectContaining({claimId:finalClaim.id,session:expect.objectContaining({status:'cancelled',messages:[]})}),
+    ])
+    expect(await send(third,claimRequest)).toHaveProperty('status',404)
+  })
+
+  it('cancels an open request and records the cancellation once across retries', async () => {
+    const helpRequestId = uuid()
+    const draft = { ...request(),topic:topic+' cancelled' }
+    await snapshot(send(requester,{ type:'createRequest',helpRequestId,request:draft }))
+    const cancel = { type:'cancelRequest',helpRequestId }
+    const requestId = uuid()
+    const cancelled = (await snapshot(send(requester,cancel,requestId))).requests.find(item => item.id===helpRequestId)
+    expect(cancelled).toMatchObject({status:'cancelled',pastSessions:[]})
+    await snapshot(send(requester,cancel,requestId))
+    const { rows } = await db!.query(`
+      select event_type,claim_id from loopswap.quick_help_events
+      where help_request_id=$1 order by created_at`, [helpRequestId])
+    expect(rows).toEqual([{event_type:'created',claim_id:null},{event_type:'cancelled',claim_id:null}])
+  })
+
   it('enables RLS, denies browser roles direct access, and keeps events append-only', async () => {
     const { rows } = await db!.query(`
       select c.relrowsecurity rls, has_table_privilege('anon',c.oid,'select,insert,update,delete') guest,

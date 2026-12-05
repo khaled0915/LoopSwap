@@ -45,7 +45,7 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
     } }
   }
   if (type === 'setAvailability') return { type, availability: availability(object(body.availability)) }
-  if (type === 'claimRequest') return { type, helpRequestId: id(body.helpRequestId) }
+  if (type === 'claimRequest' || type === 'cancelRequest') return { type, helpRequestId: id(body.helpRequestId) }
   if (type === 'acceptClaim' || type === 'declineClaim') {
     return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }
   }
@@ -61,6 +61,9 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
   }
   if (type === 'sendMessage') {
     return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId), text: text(body.text,'a message',1000) }
+  }
+  if (type === 'relayHelp') {
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId), note: text(body.note,'a handoff note',600) }
   }
   if (type === 'startSession' || type === 'markHelpProvided' || type === 'confirmResolved' || type === 'requestMoreHelp') {
     return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }

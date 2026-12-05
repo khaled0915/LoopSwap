@@ -13,10 +13,31 @@ type Assignment = {
 }
 
 export async function addQuickHelpEvent(db: PoolClient, workspace: Workspace, requestId: string, userId: string,
-  type: QuickHelpEvent, claimId: string | null = null) {
+  type: QuickHelpEvent, claimId: string | null = null, note: string | null = null) {
   await db.query(`
-    insert into loopswap.quick_help_events(workspace_id,help_request_id,actor_id,event_type,claim_id)
-    values ($1,$2,$3,$4,$5)`, [workspace,requestId,userId,type,claimId])
+    insert into loopswap.quick_help_events(workspace_id,help_request_id,actor_id,event_type,claim_id,handoff_note,created_at)
+    values ($1,$2,$3,$4,$5,$6,clock_timestamp())`, [workspace,requestId,userId,type,claimId,note])
+}
+
+export async function cancelQuickHelpRequest(db: PoolClient, workspace: Workspace, requestId: string, userId: string) {
+  const { rowCount } = await db.query(`
+    update loopswap.quick_help_requests q set cancelled_at=clock_timestamp()
+    where q.workspace_id=$1 and q.id=$2 and q.requester_id=$3 and q.cancelled_at is null
+      and not exists (select 1 from loopswap.quick_help_sessions s
+        where s.workspace_id=q.workspace_id and s.help_request_id=q.id and s.status='resolved')`,
+  [workspace,requestId,userId])
+  if (!rowCount) throw new ApiError(409,'This request is already closed.')
+
+  const { rows: [claim] } = await db.query<{ id: string }>(`
+    update loopswap.quick_help_claims set status='cancelled'
+    where workspace_id=$1 and help_request_id=$2 and status in ('pending','accepted') returning id`,
+  [workspace,requestId])
+  if (claim) {
+    await db.query(`
+      update loopswap.quick_help_sessions set status='cancelled'
+      where workspace_id=$1 and help_request_id=$2 and claim_id=$3`, [workspace,requestId,claim.id])
+  }
+  await addQuickHelpEvent(db,workspace,requestId,userId,'cancelled',claim?.id)
 }
 
 async function assertMeetupSlot(db: PoolClient, workspace: Workspace, helpRequestId: string,
@@ -54,10 +75,6 @@ const steps = {
 export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace, userId: string,
   command: QuickHelpSessionCommand) {
   const { helpRequestId, claimId } = command
-  if (command.type === 'proposeMeetup' || command.type === 'confirmMeetup') {
-    // Serialize calendar changes across overlapping requests in this workspace.
-    await db.query('select id from loopswap.workspaces where id=$1 for update',[workspace])
-  }
   const { rows: [assignment] } = await db.query<Assignment>(`
     select c.requester_id "requesterId", c.helper_id "helperId", q.meeting_mode "meetingMode", s.status, s.meetup
     from loopswap.quick_help_sessions s
@@ -69,11 +86,20 @@ export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace
   if (!assignment) throw new ApiError(404,'Help session was not found.')
   if (assignment.status === 'resolved') throw new ApiError(409,'This help session is resolved.')
 
-  async function save(status: QuickHelpSession['status'], event: QuickHelpEvent, meetup: Meetup | null) {
+  async function save(status: QuickHelpSession['status'], event: QuickHelpEvent, meetup: Meetup | null, note?: string) {
     await db.query(`
       update loopswap.quick_help_sessions set status=$4,meetup=$5
       where workspace_id=$1 and help_request_id=$2 and claim_id=$3`, [workspace,helpRequestId,claimId,status,meetup])
-    await addQuickHelpEvent(db,workspace,helpRequestId,userId,event,claimId)
+    await addQuickHelpEvent(db,workspace,helpRequestId,userId,event,claimId,note)
+  }
+
+  if (command.type === 'relayHelp') {
+    if (userId !== assignment.helperId) throw new ApiError(403,'Only the assigned helper can relay this request.')
+    await db.query(`
+      update loopswap.quick_help_claims set status='relayed'
+      where workspace_id=$1 and help_request_id=$2 and id=$3`, [workspace,helpRequestId,claimId])
+    await save('relayed','relayed',assignment.meetup,command.note)
+    return
   }
 
   if (command.type === 'sendMessage') {
