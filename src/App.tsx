@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Braces, ChevronDown, Compass, Orbit, Plus, Repeat2 } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { Account, Recovery } from './components/Account'
@@ -12,6 +12,8 @@ import { useAccount } from './lib/useAccount'
 import { useCampusExchange } from './lib/useCampusExchange'
 import { useDemoExchange, type Demo } from './lib/useDemoExchange'
 import { accountClient } from './lib/supabase'
+
+const QuickHelpPage = lazy(() => import('./components/QuickHelpPage'))
 
 const tabs = [
   { id: 'rings', label: 'Rings', icon: Orbit },
@@ -54,10 +56,19 @@ function Frame({ children, identity, connection, navigation }: {
   </div>
 }
 
-function Workspace({ demo, profile, identity, actions }: { demo: Demo; profile: Profile; identity: ReactNode; actions?: ReactNode }) {
+function Workspace({ demo, profile, identity, actions, token }: {
+  demo: Demo; profile: Profile; identity: ReactNode; actions?: ReactNode; token?: string
+}) {
   const tab = useSyncExternalStore(subscribeToNavigation,currentTab)
   const [draft,setDraft] = useState<Draft>(defaultDraft)
   const [draftId,setDraftId] = useState(uuid)
+  const [helpMode,setHelpMode] = useState(() => sessionValue('loopswap.requestMode') === 'quick-help')
+  const canChooseMode = !!token && (tab.id === 'post' || tab.id === 'explore')
+  const showHelp = canChooseMode && helpMode
+  function chooseMode(help: boolean) {
+    setHelpMode(help)
+    setSessionValue('loopswap.requestMode',help ? 'quick-help' : 'exchange')
+  }
   useEffect(() => {
     document.title = tab.label + ' · LoopSwap AIUB'
     window.scrollTo(0,0)
@@ -73,10 +84,17 @@ function Workspace({ demo, profile, identity, actions }: { demo: Demo; profile: 
       <DemoFeedback demo={demo} />
       {!demo.ready && !demo.readError && <LoadingScreen label={tab.label} />}
       {demo.ready && <>
+        {canChooseMode && <div className="chips" role="group" aria-label="Request mode">
+          <button aria-pressed={!helpMode} onClick={() => chooseMode(false)}>Skill Exchange</button>
+          <button aria-pressed={helpMode} onClick={() => chooseMode(true)}>Quick Help</button>
+        </div>}
+        {showHelp && token && <Suspense fallback={<LoadingScreen label="Quick Help" />}>
+          <QuickHelpPage token={token} userId={profile.id} tab={tab.id === 'post' ? 'post' : 'explore'} />
+        </Suspense>}
         {tab.id === 'rings' && <Rings demo={demo} userId={profile.id} />}
-        {tab.id === 'post' && <Post demo={demo} profile={profile} draft={draft} update={setDraft} id={draftId}
+        {!showHelp && tab.id === 'post' && <Post demo={demo} profile={profile} draft={draft} update={setDraft} id={draftId}
           posted={() => { setDraftId(uuid()); setDraft(defaultDraft); location.hash = 'rings' }} />}
-        {tab.id === 'explore' && <Explore demo={demo} profile={profile} draft={draft} draftId={draftId}
+        {!showHelp && tab.id === 'explore' && <Explore demo={demo} profile={profile} draft={draft} draftId={draftId}
           prefill={next => { setDraft(next); location.hash = 'post' }} />}
         {tab.id === 'engine' && <Engine demo={demo} userId={profile.id} />}
       </>}
@@ -118,7 +136,7 @@ function Campus({ session, enterDemo }: { session: Session; enterDemo: () => voi
       {signOutError && <p role="alert">{signOutError}</p>}
     </div>
   </div>
-  if (campus.profile) return <Workspace demo={campus} profile={campus.profile}
+  if (campus.profile) return <Workspace demo={campus} profile={campus.profile} token={session.access_token}
     identity={<span className="current-profile">{campus.profile.name}</span>} actions={actions} />
   return <Frame connection={campus}><main>
     {actions}<DemoFeedback demo={campus} />

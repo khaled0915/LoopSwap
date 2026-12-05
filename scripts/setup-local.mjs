@@ -53,7 +53,7 @@ async function setup() {
   const auth = createClient(api.href,publicKey,{ auth:{ persistSession:false,autoRefreshToken:false } })
   await db.connect()
   try {
-    for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql']) {
+    for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql','quick_help_sessions.sql']) {
       await db.query(await readFile(new URL('../supabase/' + file,import.meta.url),'utf8'))
     }
     // Generated hexadecimal above. PostgreSQL DDL does not accept bind variables for role passwords.

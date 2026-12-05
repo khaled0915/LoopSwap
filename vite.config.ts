@@ -21,6 +21,7 @@ function localExchange(mode: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
+  build: { rollupOptions: { output: { manualChunks: { supabase: ['@supabase/supabase-js'] } } } },
   plugins: [
     react(),
     tailwindcss(),

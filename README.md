@@ -34,18 +34,21 @@ If you only want the browser demo, run `npm run dev -- --host` and choose **Try 
 
 ## Preview and deployment setup
 
-1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, and `supabase/quick_help.sql` in that order. The scripts set up the guest RPCs, private Skill Exchange data, and private Quick Help data. Keep the `loopswap` schema outside the exposed Data API schemas.
+1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, `supabase/quick_help.sql`, and `supabase/quick_help_sessions.sql` in that order. The scripts set up the guest RPCs, private Skill Exchange data, and private Quick Help data and sessions. Keep the `loopswap` schema outside the exposed Data API schemas.
 2. Enable email/password signup with **Confirm email** off for the showcase. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender and verify delivery to a tester’s inbox before a hosted release.
 3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately.
 4. Set a generated password and LOGIN on the existing `loopswap_api` database role. In Vercel Preview, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public publishable or legacy anon key), and server-only `LOOPSWAP_DATABASE_URL`. Use the transaction-pooler URL with username `loopswap_api.<project-ref>` and TLS. Keep the database URL out of client variables. Use Vite, `npm run build`, and output `dist`.
 5. Smoke-test signup and password recovery, separate-user ring acceptance, chat, and the guest demo on Preview before repeating the setup in Production. Test the installed PWA over HTTPS and confirm it opens in standalone mode.
 
-## Quick Help API
+## Try a Quick Help session
 
-Stage 2 exposes `GET /api/quick-help` and `POST /api/quick-help` for authenticated users with a profile. [The shared contract](src/lib/quickHelpContract.ts) defines the snapshot and commands. Send the Supabase bearer token and a `{ requestId, command }` body for writes. Each write uses a UUID request ID. Reuse it for a retry of the same command.
+1. Sign in as two showcase students in separate browser profiles. As the helper, go to **Explore → Quick Help → Find requests → Offer help**. Save a topic, meeting mode, and future availability in Dhaka time.
+2. As the requester, go to **Post → Quick Help** and post a short question with the same topic, mode, and overlapping availability. **My activity** shows suggested helpers and reasons.
+3. Switch to the helper, claim the request, then switch back to the requester and accept the helper. Both can now see the request details and private chat.
+4. One participant proposes a meetup within the shared availability and the other confirms it. Start the session, mark help provided as the helper, and confirm resolution as the requester. **Still need help** returns the same session to in progress. Completed sessions retain read-only history.
 
-Set a helper's availability for a topic and meeting mode, then use `createRequest`, `claimRequest`, and `acceptClaim` or `declineClaim`. Supply availability as ISO date-times with an offset or UTC. Same-workspace helpers see open request summaries when their declared topic, mode, and time window match. The requester and the accepted helper can read the description. The UI, recommendations, and session coordination are planned for Stage 3.
+`GET /api/quick-help` and `POST /api/quick-help` require an authenticated user with a profile. [The shared contract](src/lib/quickHelpContract.ts) defines the snapshot and commands. Send the Supabase bearer token and a `{ requestId, command }` body for writes. Reuse the UUID for a retry of the same command.
 
 ## Verification
 
-Run `npm run test` and `npm run build`. The optional PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and all three schema scripts applied. Tests cover concurrent posts and acceptance, retry safety, ring coordination and privacy, Quick Help claim races, and workspace isolation.
+Run `npm run test` and `npm run build`. The optional PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and all four schema scripts applied. Tests cover concurrent posts and acceptance, retries, ring coordination, Quick Help claim races and session resolution, and workspace privacy.

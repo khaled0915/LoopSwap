@@ -1,4 +1,5 @@
 import type { CampusSnapshot } from './campusContract.js'
+import type { ChatMessage, Meetup, MeetupDraft } from './skillExchange.js'
 
 export type MeetingMode = 'online' | 'campus'
 export type QuickHelpAvailability = {
@@ -16,19 +17,42 @@ export type QuickHelpDraft = QuickHelpAvailability & {
   durationMins: 10 | 15 | 20
 }
 
+type SessionTarget = { helpRequestId: string; claimId: string }
+
+export type QuickHelpSessionCommand = SessionTarget & (
+  | { type: 'proposeMeetup'; meetup: MeetupDraft }
+  | { type: 'confirmMeetup'; meetupId: string }
+  | { type: 'sendMessage'; text: string }
+  | { type: 'startSession' | 'markHelpProvided' | 'confirmResolved' | 'requestMoreHelp' }
+)
+
 export type QuickHelpCommand =
   | { type: 'createRequest'; helpRequestId: string; request: QuickHelpDraft }
   | { type: 'setAvailability'; availability: QuickHelpAvailability }
   | { type: 'claimRequest'; helpRequestId: string }
   | { type: 'acceptClaim' | 'declineClaim'; helpRequestId: string; claimId: string }
+  | QuickHelpSessionCommand
+
+export type QuickHelpEvent = 'created' | 'claimed' | 'accepted' | 'declined' | 'meetup_proposed'
+  | 'scheduled' | 'started' | 'help_provided' | 'needs_more_help' | 'resolved'
+
+export type QuickHelpSession = {
+  status: 'awaiting_meetup' | 'scheduled' | 'in_progress' | 'help_provided' | 'resolved'
+  meetup: Meetup | null
+  sharedWindow: Pick<QuickHelpAvailability, 'availableFrom' | 'availableUntil'> | null
+  messages: ChatMessage[]
+  history: { id: string; type: QuickHelpEvent; at: string }[]
+}
 
 export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   id: string
   requesterId: string
   requesterName: string
   description: string | null
-  status: 'open' | 'claimed' | 'accepted' | 'expired'
-  claim: { id: string; helperId: string; status: 'pending' | 'accepted' } | null
+  status: 'open' | 'claimed' | 'accepted' | 'expired' | 'resolved'
+  claim: { id: string; helperId: string; helperName: string; status: 'pending' | 'accepted' } | null
+  recommendations: { id: string; name: string; reasons: string[] }[]
+  session: QuickHelpSession | null
 }
 
 export type QuickHelpSnapshot = {

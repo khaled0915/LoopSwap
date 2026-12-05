@@ -111,11 +111,18 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(await send(requester,create)).toHaveProperty('status',409)
 
     await Promise.all([firstHelper,secondHelper,showcase].map(userId =>
-      snapshot(send(userId,{ type: 'setAvailability', availability: availability(), helperId: requester }))))
+      snapshot(send(userId,{ type: 'setAvailability', availability: {
+        ...availability(), courseCode: userId === secondHelper ? 'CSE999' : 'CSE101',
+      }, helperId: requester }))))
     await snapshot(send(otherStudent,{ type: 'setAvailability', availability: { ...availability(), availableUntil: time(12) } }))
     const helperRead = await snapshot(send(firstHelper))
     expect(helperRead.availability[0]).toMatchObject({ topic: topic.toLowerCase(), courseCode: 'CSE101' })
     expect(helperRead.requests[0]).toMatchObject({ id: helpRequestId, status: 'open', description: null, claim: null })
+    expect(helperRead.requests[0].recommendations).toEqual([])
+    const recommendations = (await snapshot(send(requester))).requests[0].recommendations
+    expect(recommendations.map(item => item.id)).toEqual([firstHelper,secondHelper])
+    expect(recommendations[0].reasons).toContain('Same course')
+    expect(recommendations[1].reasons).not.toContain('Same course')
     expect((await snapshot(send(showcase))).requests).toEqual([])
     expect((await snapshot(send(otherStudent))).requests).toEqual([])
     const claim = { type: 'claimRequest', helpRequestId, helperId: requester }
@@ -153,13 +160,73 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(rows.map(row => row.event_type)).toEqual(['created','claimed','declined','claimed','accepted'])
   })
 
+  it('schedules, chats, starts, and resolves a private session across reloads', async () => {
+    const draft = { ...request(), topic: topic + ' session' }
+    const helpRequestId = uuid()
+    const get = (data: QuickHelpSnapshot) => data.requests.find(item => item.id === helpRequestId)!
+    await snapshot(send(firstHelper,{ type: 'setAvailability', availability: draft }))
+    await snapshot(send(requester,{ type: 'createRequest', helpRequestId, request: draft }))
+    const claimed = (await snapshot(send(firstHelper,{ type: 'claimRequest', helpRequestId })))
+    const target = { helpRequestId, claimId: get(claimed).claim!.id }
+    const chat = { ...target, type: 'sendMessage', text: 'Here is my example.' }
+    expect(await send(firstHelper,chat)).toHaveProperty('status',404)
+    const accepted = get(await snapshot(send(requester,{ ...target, type: 'acceptClaim' })))
+    expect(accepted.session).toMatchObject({ status:'awaiting_meetup',meetup:null,messages:[] })
+    expect(await send(requester,{ ...target, type: 'startSession' })).toHaveProperty('status',409)
+    expect(await send(secondHelper,chat)).toHaveProperty('status',404)
+    expect(await send(showcase,chat)).toHaveProperty('status',404)
+
+    const meetup = { startsAt: time(20), place:'Online', link:'https://example.org/session' }
+    const proposal = { ...target, type:'proposeMeetup', meetup }
+    expect(await send(requester,{ ...proposal, meetup: { ...meetup, startsAt: time(47) } })).toHaveProperty('status',409)
+    const first = get(await snapshot(send(requester,proposal))).session!.meetup!
+    const replacement = get(await snapshot(send(firstHelper,proposal))).session!.meetup!
+    expect(replacement.confirmedUserIds).toEqual([firstHelper])
+    expect(await send(requester,{ ...target, type:'confirmMeetup', meetupId:first.id })).toHaveProperty('status',409)
+    const confirm = { ...target, type:'confirmMeetup', meetupId:replacement.id }
+    const scheduled = get(await snapshot(send(requester,confirm)))
+    expect(scheduled.session).toMatchObject({status:'scheduled',meetup:{confirmedUserIds:[firstHelper,requester]}})
+
+    const overlappingId = uuid()
+    await snapshot(send(otherStudent,{ type:'createRequest', helpRequestId: overlappingId, request:draft }))
+    const overlap = (await snapshot(send(firstHelper,{ type:'claimRequest', helpRequestId:overlappingId })))
+      .requests.find(item => item.id === overlappingId)!.claim!
+    await snapshot(send(otherStudent,{ type:'acceptClaim', helpRequestId:overlappingId, claimId:overlap.id }))
+    expect(await send(otherStudent,{ type:'proposeMeetup', helpRequestId:overlappingId, claimId:overlap.id, meetup }))
+      .toHaveProperty('status',409)
+
+    const messageId = uuid()
+    await Promise.all([snapshot(send(firstHelper,chat,messageId)), snapshot(send(firstHelper,chat,messageId))])
+    expect(get(await snapshot(send(requester))).session!.messages).toEqual([
+      expect.objectContaining({text:chat.text,userId:firstHelper}),
+    ])
+    expect((await snapshot(send(secondHelper))).requests.some(item => item.id === helpRequestId)).toBe(false)
+    await snapshot(send(firstHelper,{ ...target, type:'startSession' }))
+    expect(await send(requester,{ ...target, type:'markHelpProvided' })).toHaveProperty('status',403)
+    await snapshot(send(firstHelper,{ ...target, type:'markHelpProvided' }))
+    expect(await send(firstHelper,{ ...target, type:'confirmResolved' })).toHaveProperty('status',403)
+    const reopened = get(await snapshot(send(requester,{ ...target, type:'requestMoreHelp' })))
+    expect(reopened.session?.status).toBe('in_progress')
+    await snapshot(send(firstHelper,{ ...target, type:'markHelpProvided' }))
+    await snapshot(send(requester,{ ...target, type:'confirmResolved' }))
+    const resolved = get(await snapshot(send(firstHelper)))
+    expect(resolved.status).toBe('resolved')
+    expect(resolved.session?.status).toBe('resolved')
+    expect(resolved.session?.history.map(event => event.type)).toEqual([
+      'claimed','accepted','meetup_proposed','meetup_proposed','scheduled','started',
+      'help_provided','needs_more_help','help_provided','resolved',
+    ])
+    expect(await send(firstHelper,chat)).toHaveProperty('status',409)
+  })
+
   it('enables RLS, denies browser roles direct access, and keeps events append-only', async () => {
     const { rows } = await db!.query(`
       select c.relrowsecurity rls, has_table_privilege('anon',c.oid,'select,insert,update,delete') guest,
         has_table_privilege('authenticated',c.oid,'select,insert,update,delete') browser
       from pg_class c join pg_namespace n on n.oid=c.relnamespace
-      where n.nspname='loopswap' and c.relname in ('quick_help_requests','quick_help_capabilities','quick_help_claims','quick_help_events')`)
-    expect(rows).toEqual(Array.from({length: 4}, () => ({ rls: true, guest: false, browser: false })))
+      where n.nspname='loopswap' and c.relname in ('quick_help_requests','quick_help_capabilities','quick_help_claims',
+        'quick_help_events','quick_help_sessions','quick_help_messages')`)
+    expect(rows).toEqual(Array.from({length: 6}, () => ({ rls: true, guest: false, browser: false })))
     const { rows: [permissions] } = await db!.query(`
       select has_table_privilege('loopswap_api','loopswap.quick_help_events','update,delete') editable`)
     expect(permissions.editable).toBe(false)

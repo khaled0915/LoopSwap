@@ -49,5 +49,21 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
   if (type === 'acceptClaim' || type === 'declineClaim') {
     return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }
   }
+  if (type === 'proposeMeetup') {
+    const meetup = object(body.meetup)
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId), meetup: {
+      startsAt: instant(meetup.startsAt), place: text(meetup.place,'a meetup spot',40),
+      link: text(meetup.link,'a meeting link',500,0) || undefined,
+    } }
+  }
+  if (type === 'confirmMeetup') {
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId), meetupId: id(body.meetupId) }
+  }
+  if (type === 'sendMessage') {
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId), text: text(body.text,'a message',1000) }
+  }
+  if (type === 'startSession' || type === 'markHelpProvided' || type === 'confirmResolved' || type === 'requestMoreHelp') {
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }
+  }
   throw new ApiError(400,'Unknown Quick Help action.')
 }
