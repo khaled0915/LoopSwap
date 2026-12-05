@@ -1,13 +1,12 @@
 import { HandHelping, Repeat2 } from 'lucide-react'
-
-export type RequestMode = 'exchange' | 'quick-help'
+import type { Service } from '../lib/navigation'
 
 const options = [
   { id: 'exchange', label: 'Skill Exchange', detail: 'Offer a skill and ask for one in return.', icon: Repeat2 },
   { id: 'quick-help', label: 'Quick Help', detail: 'Ask for or offer one-way help on a specific problem.', icon: HandHelping },
 ] as const
 
-export function RequestModePicker({ mode, choose }: { mode: RequestMode; choose: (mode: RequestMode) => void }) {
+export function RequestModePicker({ mode, choose }: { mode?: Service; choose: (mode: Service) => void }) {
   return <div className="request-modes" role="group" aria-label="Request mode">
     {options.map(({ id, label, detail, icon: Icon }) => <button key={id} type="button"
       aria-pressed={mode === id} aria-label={label} aria-describedby={'request-mode-' + id} onClick={() => choose(id)}>

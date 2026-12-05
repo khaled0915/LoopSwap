@@ -2,18 +2,19 @@ import { previewRing } from '../lib/cycleEngine'
 import { kinds, makePost, skills, spots, swapKindLabel, type Draft, type Profile } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 
-interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Draft) => void; id: string; posted: () => void }
+interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Draft) => void; id: string;
+  submit: (post: ReturnType<typeof makePost>) => Promise<void>; discard?: () => void }
 
-export function Post({ demo, profile, draft, update, id, posted }: Props) {
+export function Post({ demo, profile, draft, update, id, submit, discard }: Props) {
   const post = makePost(profile, draft, id)
   const valid = !!post.needSkill && !!post.offerSkill && post.needSkill !== post.offerSkill && !!post.slot.trim()
   const preview = valid && previewRing(demo.exchange.intents, post,demo.exchange.busyUserIds)
   function set<K extends keyof Draft>(field: K, value: Draft[K]) { update({ ...draft, [field]: value }) }
   return <>
-    <h1>Post a swap</h1>
+    <h2 className="form-heading">Post a swap</h2>
     <form onSubmit={async e => {
       e.preventDefault()
-      if (valid && await demo.dispatch({ type: 'post', post })) posted()
+      if (valid && demo.writable) await submit(post)
     }}>
       {(['offerSkill','needSkill'] as const).map(field => <fieldset key={field}>
         <legend>{field === 'offerSkill' ? 'I Can Help With' : 'I Need Help With'}</legend>
@@ -38,6 +39,7 @@ export function Post({ demo, profile, draft, update, id, posted }: Props) {
           : `This post could close a ${preview.intentIds.length}-way Swap Ring.`
         : valid ? 'Your post will be available for a future ring.' : 'Choose two different skills and an available time.'}</p>
       <button className="action" disabled={!valid || !demo.writable}>Post swap request</button>
+      {discard && <button className="secondary" type="button" disabled={demo.busy} onClick={discard}>Discard swap draft</button>}
     </form>
   </>
 }

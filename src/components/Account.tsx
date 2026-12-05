@@ -1,22 +1,24 @@
 import { useState } from 'react'
 import { accountClient } from '../lib/supabase'
 
-type View = 'signin' | 'signup' | 'forgot'
+type View = 'signin' | 'signup' | 'forgot' | 'confirm'
 
 export function Account({ demo }: { demo: () => void }) {
   const [view, setView] = useState<View>('signin')
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
   const [name,setName] = useState('')
+  const [code,setCode] = useState('')
   const [busy,setBusy] = useState(false)
   const [issue,setIssue] = useState('')
   const [notice,setNotice] = useState('')
-  const titles = { signin: 'Sign in', signup: 'Create an account', forgot: 'Reset your password' }
+  const titles = { signin: 'Sign in', signup: 'Create an account', forgot: 'Reset your password', confirm: 'Confirm your email' }
   function show(next: View) {
     setView(next)
     setIssue('')
     setNotice('')
     setPassword('')
+    setCode('')
   }
   return <>
     <h1>{titles[view]}</h1>
@@ -39,7 +41,13 @@ export function Account({ demo }: { demo: () => void }) {
               email: email.trim(), password, options: { data: { display_name: name.trim() } },
             })
             if (error) throw error
-            if (!data.session) setNotice('Check your inbox to finish signing up.')
+            if (!data.session) {
+              show('confirm')
+              setNotice('Check your inbox for the sign-up code.')
+            }
+          } else if (view === 'confirm') {
+            const { error } = await accountClient.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
+            if (error) throw error
           } else {
             const { error } = await accountClient.auth.signInWithPassword({ email: email.trim(), password })
             if (error) throw error
@@ -51,8 +59,10 @@ export function Account({ demo }: { demo: () => void }) {
       {view === 'signup' && <label>Display name<input value={name} minLength={2} maxLength={40} required
         autoComplete="nickname" onChange={e=>setName(e.target.value)} /></label>}
       <label>Email<input type="email" value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
-      {view !== 'forgot' && <label>Password<input type="password" value={password} required minLength={view === 'signup' ? 8 : undefined}
+      {(view === 'signin' || view === 'signup') && <label>Password<input type="password" value={password} required minLength={view === 'signup' ? 8 : undefined}
         autoComplete={view === 'signup' ? 'new-password' : 'current-password'} onChange={e=>setPassword(e.target.value)} /></label>}
+      {view === 'confirm' && <label>Sign-up code<input inputMode="numeric" autoComplete="one-time-code" required
+        pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={e=>setCode(e.target.value)} /></label>}
       {issue && <p className="notice" role="alert">{issue}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       <button className="action" disabled={busy}>{busy ? 'Working…' : view === 'forgot' ? 'Send reset link' : titles[view]}</button>
@@ -60,6 +70,17 @@ export function Account({ demo }: { demo: () => void }) {
         {view !== 'signin' && <button type="button" onClick={()=>show('signin')}>Back to sign in</button>}
         {view === 'signin' && <button type="button" onClick={()=>show('signup')}>Create an account</button>}
         {view === 'signin' && <button type="button" onClick={()=>show('forgot')}>Forgot password?</button>}
+        {view === 'signin' && <button type="button" onClick={()=>show('confirm')}>Confirm an email</button>}
+        {view === 'confirm' && <button type="button" disabled={busy || !email.trim()} onClick={async () => {
+          if (!accountClient || busy) return
+          setBusy(true); setIssue(''); setNotice('')
+          try {
+            const { error } = await accountClient.auth.resend({ type: 'signup', email: email.trim() })
+            if (error) throw error
+            setNotice('If confirmation is pending, a new code was sent.')
+          } catch (e) { setIssue(e instanceof Error ? e.message : 'Could not resend the code.') }
+          finally { setBusy(false) }
+        }}>Resend code</button>}
       </div>
     </form>}
     <button className="secondary full" onClick={demo}>Try Demo</button>

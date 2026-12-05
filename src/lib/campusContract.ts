@@ -1,7 +1,8 @@
-import type { ExchangeState, Profile } from './skillExchange.js'
+import type { ExchangeState } from './skillExchange.js'
+import type { StudentProfile } from './profileDetails.js'
 
 export interface CampusSnapshot {
-  profile: Profile | null
+  profile: StudentProfile | null
   workspace: 'campus' | 'showcase'
   market: ExchangeState
 }

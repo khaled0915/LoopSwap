@@ -74,14 +74,14 @@ export function usePrivateSnapshot<Snapshot, Change>(api: SnapshotApi, token: st
     setAttempt(n => n + 1)
   },[])
 
-  async function dispatch(command: Change) {
+  async function dispatch(command: Change, persistedRequestId?: string) {
     if (writing.current || !snapshot || readError) return false
     writing.current = true
     version.current++
     setBusy(true)
     setError('')
     const signature = JSON.stringify(command)
-    const requestId = pending.current.get(signature) ?? uuid()
+    const requestId = persistedRequestId ?? pending.current.get(signature) ?? uuid()
     pending.current.set(signature,requestId)
     try {
       setSnapshot(await request<Snapshot>(api,token,{ command, requestId }))

@@ -1,6 +1,6 @@
 # LoopSwap AIUB
 
-LoopSwap matches skill offers and requests in rings of two to four students. Sign in to join the shared campus skill exchange, or choose **Try Demo** to open an independent judge demo with four personas. Both modes support posting, matching, accepting roles, meetups, ring chat, and recording completed help.
+LoopSwap AIUB combines reciprocal Skill Exchange and one-way Quick Help. The five main screens are **Home**, **Explore**, **Create**, **Activity**, and **Profile**. Sign in to join the Campus Skill Exchange, or choose **Try Demo** for independent, fictional data and four personas.
 
 If your local checkout includes `PROJECT_CONTEXT.md`, `AGENTS.md`, or `SPEC.md`, read those files before developing a feature.
 
@@ -21,7 +21,7 @@ If port 5173 is already in use, run `npm run dev:local -- --port 5178` and open 
 
 On a supported Linux or WSL distribution with Supabase CLI installed, you can use the native runtime without Docker. From the repo in that distribution, run `SUPABASE_EXPERIMENTAL_STACK=1 supabase start --runtime native --preparation on-demand`. Run the remaining setup commands against that local stack.
 
-For real signup locally, use any test email and password. The local Auth configuration disables email confirmation. Test **Forgot password?** with that address and open the reset link from [Mailpit](http://127.0.0.1:54324/) in the same browser. Keep the same LoopSwap origin throughout the recovery flow.
+For real signup locally, use a test email and password, then copy the sign-up code from [Mailpit](http://127.0.0.1:54324/). Enter it before completing the display-name step. Test **Forgot password?** with that email and open the reset link from Mailpit in the same browser and on the same LoopSwap origin. The local setup script preconfirms only the four fictional showcase accounts.
 
 If you only want the browser demo, run `npm run dev -- --host` and choose **Try Demo**. It supports browser-only storage when Supabase is unavailable.
 
@@ -31,34 +31,34 @@ Open LoopSwap and select **Try Demo**. Use the persona switcher in the header. F
 
 | Time | Show |
 | --- | --- |
-| 0:00–0:30 | In **Engine & Demo**, select **Load Direct Swap** as Khaled. Show the two-way swap between Khaled and Tanvir. |
-| 0:30–1:15 | Select **Load 3-Way Swap Ring** in **Engine & Demo**. Show the three delivery arrows. Switch through Khaled, Rafi, and Nusrat to accept each role. The ring locks on the third acceptance. |
-| 1:15–2:40 | Select **Try Quick Help Demo** in **Engine & Demo**. Reset the demo in Explore, switch to Rafi, and choose **Find requests → Claim request** on Khaled’s JavaScript question. As Khaled, accept Rafi and save the suggested meetup. As Rafi, confirm it, start the session, and mark help provided. As Khaled, confirm resolution. |
-| 2:40–3:00 | Reload and show the resolved session in **My activity**. |
+| 0:00–0:30 | Open **Profile → Demo Tools** and select **Load Direct Swap** as Khaled. Show the two-way invitation in Activity. |
+| 0:30–1:15 | In **Demo Tools**, select **Load 3-Way Swap Ring**. Show the three delivery arrows. Switch through Khaled, Rafi, and Nusrat to accept each role. Open **Activity → Skill Exchange → Active Rings** to show the locked ring. |
+| 1:15–2:40 | Select **Try Quick Help Demo** in Demo Tools and reset the demo in Explore. Switch to Rafi and claim Khaled’s JavaScript question. Switch to Khaled, accept Rafi, and save the suggested meetup. As Rafi, confirm it, start the session, and mark help provided. As Khaled, confirm resolution. |
+| 2:40–3:00 | Reload and show the resolved session in **Activity → Quick Help → Help History**. |
 
 Loading a swap scenario replaces the demo’s swap requests and rings. Guest Quick Help saves fictional requests and chat in that browser, with its own reset. The signed-in showcase sandbox and campus workspace use their existing server-side permissions and storage.
 
 ## Try a three-way ring
 
-1. Open **Engine & Demo** and select **Reset Demo Requests** in a demo workspace.
-2. As Khaled, offer **Docker** and request **Figma**. Post the request to form a three-person ring.
+1. Open **Profile → Demo Tools** and select **Reset Demo Requests** in a demo workspace.
+2. As Khaled, offer **Docker** and request **Figma** in Create. Post the request, then open the invitation through **Activity → Skill Exchange → Invitations** or **View Swap Ring** in My Posts.
 3. In the guest demo, switch personas to accept each role, or use **Simulate 3-Way Lock**. To exercise real authentication, sign in as the seeded members in separate browser profiles and accept each role manually.
-4. After lock, propose one meetup. Confirm it as the other members and send a message in **Ring chat**. Mark each member’s help done to complete the ring. Use **Explore → My Requests** to withdraw an open request.
+4. Open the locked ring in **Active Rings**. Propose one meetup, confirm it as the other members, and send a message in **Ring chat**. Mark each member’s help done. Use **Activity → Skill Exchange → My Posts** to withdraw an open request.
 
 ## Preview and deployment setup
 
-1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, `supabase/quick_help.sql`, `supabase/quick_help_sessions.sql`, and `supabase/quick_help_relay.sql` in that order. Keep the `loopswap` schema outside the exposed Data API schemas.
-2. Enable email/password signup with **Confirm email** off for the showcase. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender and verify delivery to a tester’s inbox before a hosted release.
-3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately.
+1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, `supabase/quick_help.sql`, `supabase/quick_help_sessions.sql`, `supabase/quick_help_relay.sql`, and the reviewed `supabase/student_profiles.sql` in that order. Keep the `loopswap` schema outside the exposed Data API schemas.
+2. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender, copy `supabase/templates/confirmation.html` to the **Confirm signup** email template, and enable **Confirm email** in preview. Verify that the sign-up code and password-reset email reach a real inbox.
+3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords and confirm their emails as test accounts, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately.
 4. Set a generated password and LOGIN on the existing `loopswap_api` database role. In Vercel Preview, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public publishable or legacy anon key), and server-only `LOOPSWAP_DATABASE_URL`. Use the transaction-pooler URL with username `loopswap_api.<project-ref>` and TLS. Keep the database URL out of client variables. Use Vite, `npm run build`, and output `dist`.
-5. Smoke-test signup and password recovery, separate-user ring acceptance, chat, Help Relay, and the guest demo on Preview before repeating the setup in Production. Test the installed PWA over HTTPS and confirm it opens in standalone mode.
+5. Smoke-test signup and password recovery, separate-user ring acceptance, chat, Help Relay, and the guest demo in Preview. Apply the reviewed profile migration before promoting the new app. Confirm hosted email delivery before enabling **Confirm email** in Production. Test the installed PWA over HTTPS and confirm it opens in standalone mode.
 
 ## Try a Quick Help session
 
-On **Post** and **Explore**, use **Skill Exchange** to trade skills through a Swap Ring or **Quick Help** to request or volunteer for one-way help. In Explore, **My Requests** lists your swaps, and **My activity** lists your Quick Help requests and sessions.
+On **Create** and **Explore**, choose **Skill Exchange** to trade skills through a Swap Ring or **Quick Help** for one-way help. Use **Activity** for your requests and sessions. Drafts stay on the device until a confirmed submission or explicit discard.
 
-1. Sign in as two showcase students in separate browser profiles. As the helper, go to **Explore → Quick Help → Find requests → Offer help**. Save a topic, meeting mode, and future availability in Dhaka time.
-2. As the requester, go to **Post → Quick Help** and post a short question with the same topic, mode, and overlapping availability. **My activity** shows suggested helpers and reasons.
+1. Sign in as two showcase students in separate browser profiles. As the helper, go to **Explore → Quick Help → Offer help**. Save a topic, meeting mode, and future availability in Dhaka time.
+2. As the requester, go to **Create → Quick Help** and post a short question with the same topic, mode, and overlapping availability. **Activity → Quick Help → My Requests** shows suggested helpers and reasons.
 3. Switch to the helper, claim the request, then switch back to the requester and accept the helper. Both can now see the request details and private chat.
 4. One participant proposes a meetup within the shared availability and the other confirms it. Start the session, mark help provided as the helper, and confirm resolution as the requester. **Still need help** returns the same session to in progress. Completed sessions retain read-only history.
 
@@ -68,8 +68,8 @@ On **Post** and **Explore**, use **Skill Exchange** to trade skills through a Sw
 
 1. As the accepted helper on an unresolved request, choose **Relay to another helper** and write a short handoff note about what you tried and what still needs attention. Submitting the note reopens the same request for the rest of its availability window.
 2. As a third showcase student with matching availability, claim the reopened request. Sign back in as the requester and accept the claim. The new helper can now read the latest handoff note and start a separate private chat.
-3. Check **My activity** as the original helper to see the read-only session. The requester can review both sessions and cancel the unresolved request if help is no longer needed. Previous helpers cannot claim the same request again.
+3. Check **Activity → Quick Help → Help History** as the original helper to see the read-only session. The requester can review both sessions and cancel the unresolved request if help is no longer needed. Previous helpers cannot claim the same request again.
 
 ## Verification
 
-Run `npm run test` and `npm run build`. The optional PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and all five schema scripts applied. Tests cover concurrent posts and acceptance, retries, ring coordination, Quick Help claim races and session resolution, relay privacy, and workspace isolation.
+Run `npm run test` and `npm run build`. The PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and all six schema scripts applied. Tests cover concurrent matches, private profiles, Quick Help discovery and claims, relay privacy, retries, and workspace isolation.

@@ -4,6 +4,7 @@ import { personas, transition, type ChatMessage, type Intent, type ExchangeState
 import { emptyExchange, type CampusSnapshot } from '../src/lib/campusContract.js'
 import { ApiError, exchangeCommand, object, text } from './exchangeInput.js'
 import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
+import { readProfileDetails, updateProfile } from './studentProfiles.js'
 
 type MemberRow = Member & { ringId: string }
 type MessageRow = Omit<ChatMessage,'sentAt'> & { ringId: string; sentAt: Date }
@@ -52,7 +53,7 @@ export async function readExchange(db: PoolClient, userId: string): Promise<Camp
   }
   const activeIntents = full.intents.filter(i => i.status === 'open' || i.status === 'in_ring')
   const visibleUsers = new Set(intents.map(i => i.userId))
-  return { profile, workspace, market: {
+  return { profile: { ...profile, details: await readProfileDetails(db,workspace,userId) }, workspace, market: {
     profiles: [profile], intents, rings: rings.map(r => ({ ...r, messages: byRing.get(r.id) ?? [] })),
     busyUserIds: [...new Set(activeIntents.filter(i => i.status === 'in_ring' && visibleUsers.has(i.userId)).map(i => i.userId))],
     counts: {
@@ -109,6 +110,7 @@ export async function writeExchange(db: PoolClient, userId: string, requestId: s
   }
   const actor = await findActor(db,userId)
   if (!actor) throw new ApiError(403,'Set your display name first.')
+  if (body.type === 'updateProfile') return updateProfile(db,actor,body)
   const showcase = actor.workspace === 'showcase'
   const command = exchangeCommand(body,actor,showcase)
   const { workspace } = actor

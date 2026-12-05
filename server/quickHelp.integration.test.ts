@@ -110,12 +110,22 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(await send(requester, { ...create, request: { ...create.request, title: 'Changed' } },createKey)).toHaveProperty('status',409)
     expect(await send(requester,create)).toHaveProperty('status',409)
 
+    const viewer = await snapshot(send(otherStudent))
+    expect(viewer.requests).toEqual([])
+    expect(viewer.discovery).toEqual([expect.objectContaining({ id: helpRequestId, title: create.request.title, canClaim: false })])
+    expect(JSON.stringify(viewer.discovery)).not.toContain(create.request.description)
+    expect(viewer.discovery?.[0]).not.toHaveProperty('description')
+    expect(viewer.discovery?.[0]).not.toHaveProperty('handoffNote')
+    expect((await snapshot(send(showcase))).discovery).toEqual([])
+    expect((await snapshot(send(requester))).discovery).toEqual([])
+
     await Promise.all([firstHelper,secondHelper,showcase].map(userId =>
       snapshot(send(userId,{ type: 'setAvailability', availability: {
         ...availability(), courseCode: userId === secondHelper ? 'CSE999' : 'CSE101',
       }, helperId: requester }))))
     await snapshot(send(otherStudent,{ type: 'setAvailability', availability: { ...availability(), availableUntil: time(12) } }))
     const helperRead = await snapshot(send(firstHelper))
+    expect(helperRead.discovery?.[0]).toMatchObject({ id: helpRequestId, canClaim: true })
     expect(helperRead.availability[0]).toMatchObject({ topic: topic.toLowerCase(), courseCode: 'CSE101' })
     expect(helperRead.requests[0]).toMatchObject({ id: helpRequestId, status: 'open', description: null, claim: null })
     expect(helperRead.requests[0].recommendations).toEqual([])

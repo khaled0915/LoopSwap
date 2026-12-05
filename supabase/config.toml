@@ -25,4 +25,8 @@ minimum_password_length = 8
 
 [auth.email]
 enable_signup = true
-enable_confirmations = false
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your LoopSwap AIUB email"
+content_path = "./supabase/templates/confirmation.html"

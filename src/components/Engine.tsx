@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { findSwapRings } from '../lib/cycleEngine'
+import { activityLink, exploreLink } from '../lib/navigation'
 import type { DemoScenario } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 
-export function Engine({ demo, userId, openGuestHelp }: { demo: Demo; userId: string; openGuestHelp?: () => void }) {
+export function Engine({ demo, userId }: { demo: Demo; userId: string }) {
   const [message, setMessage] = useState('')
   const { intents, rings } = demo.exchange
   // Replay the active market immediately before reservation so a just-closed cycle stays inspectable.
@@ -14,7 +15,7 @@ export function Engine({ demo, userId, openGuestHelp }: { demo: Demo; userId: st
   async function loadScenario(scenario: DemoScenario) {
     if (!await demo.dispatch({ type: 'reset', scenario })) return
     if (scenario === 'stuck') setMessage('Demo requests restored. Four requests are open.')
-    else location.hash = 'rings'
+    else location.hash = activityLink('exchange','invitations')
   }
   return <>
     <p className="eyebrow">{demo.canRunDemo ? 'Judge controls' : 'Matching engine'}</p><h1>Engine &amp; Demo</h1>
@@ -27,11 +28,12 @@ export function Engine({ demo, userId, openGuestHelp }: { demo: Demo; userId: st
       {triple && <button className="secondary" disabled={!demo.writable} onClick={async () => {
         if (await demo.dispatch({ type: 'simulate', ringId: triple.id, userId })) setMessage('All three members accepted. Ring locked.')
       }}>Simulate 3-Way Lock</button>}
-      {openGuestHelp && <a className="secondary panel-link" href="#explore" onClick={openGuestHelp}>Try Quick Help Demo</a>}
+      {demo.guest && <a className="secondary panel-link" href={exploreLink('quick-help')}>Try Quick Help Demo</a>}
       {message && <p role="status">{message}</p>}
     </section>}
     <details className="surface"><summary>Live Algorithm Inspector</summary>
       <p className="meta">Open and reserved requests, before ring reservation.</p>
+      <p className="meta">{demo.exchange.counts?.direct ?? report.directMatchCount} students in direct swaps · {demo.exchange.counts?.active ?? report.loopSwapMatchCount} students in Swap Rings</p>
       <h3>Directed adjacency</h3>{posts.length ? <pre>{JSON.stringify(report.adjacencyDebug, null, 2)}</pre> : <p>No active requests to inspect.</p>}
       <h3>Canonical cycles</h3>{report.canonicalCycles.length ? report.canonicalCycles.map(ids =>
         <div key={ids.join(',')}><p>{ids.map(name).join(' → ')} → {name(ids[0])}</p><code>{ids.join(' → ')}</code></div>) : <p>No cycles found.</p>}

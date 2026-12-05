@@ -8,7 +8,7 @@ import { uuid } from '../lib/skillExchange'
 
 const mocks = vi.hoisted(() => ({
   notify: (_event: AuthChangeEvent, _session: Session | null) => {},
-  signUp: vi.fn(), signInWithPassword: vi.fn(), signOut: vi.fn(), resetPasswordForEmail: vi.fn(), updateUser: vi.fn(),
+  signUp: vi.fn(), signInWithPassword: vi.fn(), signOut: vi.fn(), resetPasswordForEmail: vi.fn(), updateUser: vi.fn(), verifyOtp: vi.fn(), resend: vi.fn(),
 }))
 vi.mock('../lib/supabase', async importOriginal => {
   vi.stubEnv('VITE_SUPABASE_URL','')
@@ -39,10 +39,12 @@ function testSession(token: string, displayName?: string): Session {
 it('creates a profile, keeps account email private, and switches separately into the guest demo', async () => {
   const session = testSession('fake-test-session','Campus Student')
   const userId = session.user.id
-  mocks.signUp.mockImplementation(async () => { mocks.notify('SIGNED_IN',session); return { data:{session},error:null } })
+  mocks.signUp.mockResolvedValue({ data:{ session:null },error:null })
+  mocks.verifyOtp.mockImplementation(async () => { mocks.notify('SIGNED_IN',session); return { data:{session},error:null } })
   mocks.signOut.mockImplementation(async () => { mocks.notify('SIGNED_OUT',null); return { error:null } })
   let profile: { id:string; name:string } | null = null
   vi.stubGlobal('fetch', vi.fn(async (_url: string, options?: RequestInit) => {
+    if (_url === '/api/quick-help') return Response.json({ workspace:'campus',requests:[],availability:[] })
     if (options?.method === 'POST') {
       const {command} = JSON.parse(String(options.body))
       if (command.type === 'profile') profile = { id:userId,name:command.name }
@@ -55,20 +57,27 @@ it('creates a profile, keeps account email private, and switches separately into
   fireEvent.change(screen.getByLabelText('Email'),{target:{value:'student@campus.example'}})
   fireEvent.change(screen.getByLabelText('Password'),{target:{value:'Test Password 28'}})
   fireEvent.click(screen.getByRole('button',{name:'Create an account'}))
+  await screen.findByRole('heading',{name:'Confirm your email'})
+  expect(screen.queryByRole('heading',{name:'Set up your profile'})).toBeNull()
+  fireEvent.change(screen.getByLabelText('Sign-up code'),{target:{value:'123456'}})
+  fireEvent.click(screen.getByRole('button',{name:'Confirm your email'}))
   await screen.findByRole('heading',{name:'Set up your profile'})
+  expect(mocks.verifyOtp).toHaveBeenCalledWith({email:'student@campus.example',token:'123456',type:'email'})
   expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Campus Student')
   fireEvent.click(screen.getByRole('button',{name:'Join the skill exchange'}))
-  await screen.findByRole('heading',{name:'Swap rings'})
+  await screen.findByRole('heading',{name:/Campus Student/})
   expect(screen.getByText('Campus Skill Exchange')).toBeTruthy()
   expect(screen.queryByText('student@campus.example')).toBeNull()
-  fireEvent.click(screen.getByRole('link',{name:'Engine & Demo'}))
+  fireEvent.click(screen.getByRole('link',{name:'Open profile'}))
+  fireEvent.click(await screen.findByRole('link',{name:'Matching inspector'}))
   await screen.findByRole('heading',{name:'Engine & Demo'})
   expect(screen.queryByRole('button',{name:/Reset Demo Requests/})).toBeNull()
   fireEvent.click(screen.getByRole('button',{name:'Try Demo'}))
-  await screen.findByRole('button',{name:/Reset Demo Requests/})
+  await screen.findByRole('heading',{name:/Khaled/})
   fireEvent.click(screen.getByRole('button',{name:'Exit demo'}))
-  await screen.findByText('Campus Student')
-  fireEvent.click(screen.getByRole('button',{name:'Sign out'}))
+  await screen.findByRole('heading',{name:/Campus Student/})
+  fireEvent.click(screen.getByRole('link',{name:'Open profile'}))
+  fireEvent.click(await screen.findByRole('button',{name:'Sign out'}))
   await screen.findByRole('heading',{name:'Sign in'})
 })
 
@@ -91,37 +100,60 @@ it('requests password recovery and accepts a replacement password after the reco
   await screen.findByRole('heading',{name:'Set up your profile'})
 })
 
-it('keeps request modes distinct and preserves the Quick Help draft when switching', async () => {
+it('keeps signed-in drafts and the personal activity view separate from discovery', async () => {
   const session = testSession('fake-request-modes-session','Campus Student')
-  const fetchRequest = vi.fn(async (path: string) => Response.json(path === '/api/quick-help'
-    ? { workspace:'campus',requests:[],availability:[] }
-    : { profile:{ id:session.user.id,name:'Campus Student' },workspace:'campus',market:emptyExchange }))
-  vi.stubGlobal('fetch',fetchRequest)
+  vi.stubGlobal('fetch',vi.fn(async (path: string) => Response.json(path === '/api/quick-help'
+    ? { workspace:'campus',requests:[],availability:[],discovery:[] }
+    : { profile:{ id:session.user.id,name:'Campus Student' },workspace:'campus',market:emptyExchange })))
   render(<App />)
   act(() => mocks.notify('SIGNED_IN',session))
-  await screen.findByRole('heading',{name:'Swap rings'})
-
-  fireEvent.click(screen.getByRole('link',{name:'Post a swap request'}))
+  await screen.findByRole('heading',{name:/Campus Student/})
+  fireEvent.click(screen.getByRole('link',{name:'Rings'}))
   await screen.findByRole('heading',{name:'Post a swap'})
-  expect(screen.getByRole('button',{name:'Skill Exchange'}).getAttribute('aria-pressed')).toBe('true')
-  expect(fetchRequest.mock.calls.some(([path]) => path === '/api/quick-help')).toBe(false)
   fireEvent.click(screen.getByRole('button',{name:'Quick Help'}))
-  await screen.findByRole('heading',{name:'Request Quick Help'})
-  fireEvent.change(screen.getByRole('textbox',{name:'Request title'}),{target:{value:'Review a React handler'}})
+  fireEvent.change(await screen.findByRole('textbox',{name:'Request title'}),{target:{value:'Review a React handler'}})
   fireEvent.click(screen.getByRole('link',{name:'Explore'}))
-  await screen.findByRole('heading',{name:'No Quick Help activity yet'})
-  expect(screen.queryByRole('textbox',{name:'Request title'})).toBeNull()
-  fireEvent.click(screen.getByRole('button',{name:'Skill Exchange'}))
-  fireEvent.click(screen.getByRole('button',{name:'My Requests'}))
+  fireEvent.click(await screen.findByRole('link',{name:'My Requests'}))
   await screen.findByRole('heading',{name:'No swap requests yet'})
   expect(screen.queryByRole('group',{name:'Swap filters'})).toBeNull()
+  fireEvent.click(screen.getByRole('link',{name:'Create'}))
+  fireEvent.click(await screen.findByRole('button',{name:'Quick Help'}))
+  expect((await screen.findByRole<HTMLInputElement>('textbox',{name:'Request title'})).value).toBe('Review a React handler')
+})
 
-  fireEvent.click(screen.getByRole('button',{name:'Quick Help'}))
-  fireEvent.click(screen.getByRole('link',{name:'Rings'}))
-  await screen.findByRole('heading',{name:'Swap rings'})
-  fireEvent.click(screen.getByRole('link',{name:'Post a swap request'}))
-  await screen.findByRole('heading',{name:'Post a swap'})
-  fireEvent.click(screen.getByRole('button',{name:'Quick Help'}))
-  const draft = await screen.findByRole<HTMLInputElement>('textbox',{name:'Request title'})
-  expect(draft.value).toBe('Review a React handler')
+it('reuses the Quick Help submission ID after reloading an unconfirmed write', async () => {
+  const session = testSession('retry-session','Retry Student')
+  const attempts: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (path: string, options?: RequestInit) => {
+    if (path !== '/api/quick-help') {
+      return Response.json({ profile:{ id:session.user.id,name:'Retry Student' },workspace:'campus',market:emptyExchange })
+    }
+    if (options?.method === 'POST') {
+      const { requestId } = JSON.parse(String(options.body))
+      attempts.push(requestId)
+      if (attempts.length === 1) return Response.json({ error:'Unconfirmed write' },{ status:503 })
+    }
+    return Response.json({ workspace:'campus',requests:[],availability:[],discovery:[] })
+  }))
+  history.replaceState(null,'','/#create/quick-help')
+  let app = render(<App />)
+  act(() => mocks.notify('SIGNED_IN',session))
+  fireEvent.change(await screen.findByLabelText('Request title'),{ target:{ value:'Review a type error' } })
+  fireEvent.change(screen.getByLabelText('What did you try?'),{ target:{ value:'I checked the input types.' } })
+  fireEvent.change(screen.getByLabelText('Topic or skill'),{ target:{ value:'TypeScript' } })
+  fireEvent.change(screen.getByLabelText('Available from (Dhaka time)'),{ target:{ value:'2099-01-01T12:00' } })
+  fireEvent.change(screen.getByLabelText('Available until (Dhaka time)'),{ target:{ value:'2099-01-01T13:00' } })
+  const submit = () => screen.getByRole<HTMLButtonElement>('button',{ name:'Post help request' })
+  await waitFor(() => expect(submit().disabled).toBe(false))
+  fireEvent.submit(submit().form!)
+  await screen.findByText(/save could not be confirmed/)
+  app.unmount()
+  app = render(<App />)
+  act(() => mocks.notify('SIGNED_IN',session))
+  expect((await screen.findByLabelText<HTMLInputElement>('Request title')).value).toBe('Review a type error')
+  await waitFor(() => expect(submit().disabled).toBe(false))
+  fireEvent.submit(submit().form!)
+  await waitFor(() => expect(attempts).toHaveLength(2))
+  expect(attempts[0]).toBe(attempts[1])
+  await screen.findByRole('heading',{ name:'Activity' })
 })

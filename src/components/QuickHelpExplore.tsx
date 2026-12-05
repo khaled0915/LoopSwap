@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { formatDhaka } from '../lib/dhakaTime'
-import type { QuickHelpRequestView } from '../lib/quickHelpContract'
+import { activityLink, exploreLink } from '../lib/navigation'
+import type { QuickHelpRequestView, QuickHelpSummary } from '../lib/quickHelpContract'
 import { skillLabel } from '../lib/skillExchange'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { QuickHelpAvailabilityForm } from './QuickHelpForms'
@@ -25,8 +26,27 @@ export function QuickHelpFeedback({ connection }: { connection: QuickHelpConnect
   </>
 }
 
-function RequestCard({ request, connection, userId, claimed, guest }: {
-  request: QuickHelpRequestView; connection: QuickHelpConnection; userId: string; claimed: () => void; guest: boolean
+function HelpDetails({ request }: { request: QuickHelpSummary }) {
+  return <>
+    <p className="meta">{request.requesterName} · {skillLabel(request.topic)}{request.courseCode && ' · ' + request.courseCode}</p>
+    <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}
+      {request.urgency === 'urgent' && ' · Urgent'}</p>
+    <p className="meta">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time</p>
+  </>
+}
+
+export function RequestCard({ request, connection, userId, guest, historyOnly = false }: {
+  request: QuickHelpRequestView; connection: QuickHelpConnection; userId: string; guest: boolean; historyOnly?: boolean
+}) {
+  if (historyOnly) return <article className="surface help-card"><h2>{request.title}</h2>
+    {request.pastSessions.map(record => <QuickHelpArchive key={record.claimId} record={record}
+      requesterId={request.requesterId} requesterName={request.requesterName} />)}
+  </article>
+  return <PersonalHelpCard request={request} connection={connection} userId={userId} guest={guest} />
+}
+
+function PersonalHelpCard({ request, connection, userId, guest }: {
+  request: QuickHelpRequestView; connection: QuickHelpConnection; userId: string; guest: boolean
 }) {
   const own = request.requesterId === userId
   const [confirmCancel,setConfirmCancel] = useState(false)
@@ -36,10 +56,7 @@ function RequestCard({ request, connection, userId, claimed, guest }: {
   const label = session ? quickHelpSessionLabels[session.status] : request.relayed && request.status === 'open' ? 'Relayed · Open' : status
   return <article className="surface help-card">
     <div className="card-head"><h2>{request.title}</h2><span className="tag">{label}</span></div>
-    <p className="meta">{request.requesterName} · {skillLabel(request.topic)}{request.courseCode && ' · ' + request.courseCode}</p>
-    <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}
-      {request.urgency === 'urgent' && ' · Urgent'}</p>
-    <p className="meta">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time</p>
+    <HelpDetails request={request} />
     {request.description && <p className="help-description">{request.description}</p>}
     {request.handoffNote && <div className="coordination-panel">
       <h3>Latest handoff note</h3><p className="help-description">{request.handoffNote}</p>
@@ -50,8 +67,6 @@ function RequestCard({ request, connection, userId, claimed, guest }: {
         <b>{helper.name}</b><p className="meta">{helper.reasons.join(' · ')}</p>
       </li>)}</ul> : <p>No helpers match this topic and time yet.</p>}
     </>}
-    {request.canClaim && <button className="action" disabled={!connection.writable}
-      onClick={async () => { if (await connection.dispatch({ ...target, type: 'claimRequest' })) claimed() }}>Claim request</button>}
     {claim && <p>Helper <b>{claim.helperName}</b></p>}
     {claim?.status === 'pending' && own && <>
       <button className="action" disabled={!connection.writable || request.status === 'expired'}
@@ -80,33 +95,57 @@ function RequestCard({ request, connection, userId, claimed, guest }: {
   </article>
 }
 
-export function QuickHelpExplore({ connection, userId, guest = false }: { connection: QuickHelpConnection; userId: string; guest?: boolean }) {
-  const [view,setView] = useState<'activity' | 'find'>('activity')
-  const activity = view === 'activity'
-  const requests = connection.snapshot?.requests.filter(request => activity
-    ? request.requesterId === userId || request.claim?.helperId === userId || request.pastSessions.length > 0
-    : request.canClaim) ?? []
+const filters = ['All Requests','My Courses','Urgent','Available Now'] as const
+
+export function QuickHelpExplore({ connection, courses, item, guest }: {
+  connection: QuickHelpConnection; courses: string[]; item?: string; guest: boolean
+}) {
+  const [filter,setFilter] = useState<typeof filters[number]>('All Requests')
+  const [course,setCourse] = useState('')
+  const [topic,setTopic] = useState('')
+  const snapshot = connection.snapshot
+  const now = Date.now()
+  const requests = (snapshot?.discovery ?? snapshot?.requests.filter(request => request.canClaim) ?? [])
+    .filter(request => Date.parse(request.availableUntil) - Math.max(now,Date.parse(request.availableFrom)) >= request.durationMins * 60_000)
+    .filter(request => {
+      if (item) return request.id === item
+      if (course.trim() && !request.courseCode?.toLowerCase().includes(course.trim().toLowerCase())) return false
+      if (topic.trim() && !request.topic.toLowerCase().includes(topic.trim().toLowerCase())) return false
+      if (filter === 'My Courses') return !!request.courseCode && courses.includes(request.courseCode.toUpperCase())
+      if (filter === 'Urgent') return request.urgency === 'urgent'
+      if (filter === 'Available Now') return Date.parse(request.availableFrom) <= now
+      return true
+    })
   return <>
-    <h1>Quick Help</h1>
-    <div className="chips" role="group" aria-label="Quick Help views">
-      <button aria-pressed={activity} onClick={() => setView('activity')}>My activity</button>
-      <button aria-pressed={!activity} onClick={() => setView('find')}>Find requests</button>
-    </div>
-    {!activity && <details className="surface">
-      <summary>Offer help</summary><p>Add a topic and a time window to see requests you can claim.</p>
+    <details className="surface">
+      <summary>Offer help</summary><p>Add a topic and a time window to become eligible to claim matching requests.</p>
       <QuickHelpAvailabilityForm connection={connection} />
-      {!!connection.snapshot?.availability.length && <ul className="help-list">
-        {connection.snapshot.availability.map(item => <li key={item.topic + ':' + item.meetingMode} className="meta">
+      {!!snapshot?.availability.length && <ul className="help-list">
+        {snapshot.availability.map(item => <li key={item.topic + ':' + item.meetingMode} className="meta">
           {skillLabel(item.topic)} · {item.meetingMode === 'online' ? 'Online' : 'On campus'} · Until {formatDhaka(item.availableUntil)}
         </li>)}
       </ul>}
-    </details>}
-    {requests.map(request => <RequestCard key={request.id} request={request} connection={connection} userId={userId} guest={guest}
-      claimed={() => setView('activity')} />)}
+    </details>
+    {item ? <a className="secondary back-link" href={exploreLink('quick-help')}>Browse all help requests</a> : <>
+      <div className="form-grid">
+        <label>Filter by course<input value={course} onChange={e => setCourse(e.target.value)} maxLength={24} /></label>
+        <label>Filter by topic<input value={topic} onChange={e => setTopic(e.target.value)} maxLength={48} /></label>
+      </div>
+      <div className="chips" role="group" aria-label="Quick Help filters">{filters.map(value =>
+        <button key={value} aria-pressed={value === filter} onClick={() => setFilter(value)}>{value}</button>)}</div>
+    </>}
+    {requests.map(request => <article key={request.id} className="surface help-card">
+      <h2>{request.title}</h2><HelpDetails request={request} />
+      {request.canClaim ? <button className="action" disabled={!connection.writable} onClick={async () => {
+        if (await connection.dispatch({ type: 'claimRequest', helpRequestId: request.id })) location.hash = activityLink('quick-help','helping',request.id)
+      }}>Claim request</button> : <p className="meta">Your current helper availability does not qualify for this request.</p>}
+    </article>)}
     {!requests.length && <section className="surface">
-      <h2>{activity ? 'No Quick Help activity yet' : 'No matching requests'}</h2>
-      {activity ? <a className="action" href="#post">Ask for Quick Help</a> :
-        <p>Set your availability for a topic or check again later.</p>}
+      <h2>{item ? 'This request is no longer open' : 'No matching requests'}</h2>
+      {filter === 'My Courses' && !courses.length ? guest
+        ? <p>Add a course when declaring your helper availability above.</p>
+        : <a className="secondary panel-link" href="#profile">Add courses in Profile</a>
+        : !item && <p>Change your filters or check again later.</p>}
     </section>}
   </>
 }

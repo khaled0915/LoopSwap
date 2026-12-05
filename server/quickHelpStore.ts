@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import type { QuickHelpAvailability, QuickHelpPastSession, QuickHelpRequestView, QuickHelpSession,
   QuickHelpSnapshot } from '../src/lib/quickHelpContract.js'
+import { quickHelpSummary } from '../src/lib/quickHelpContract.js'
 import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
 import { quickHelpCommand } from '../src/lib/quickHelpInput.js'
@@ -24,7 +25,8 @@ const canHelp = `exists (
     and h.topic=q.topic and h.meeting_mode=q.meeting_mode
     and ${overlapsAvailability} and ${newHelper}
 )`
-const canClaim = `q.cancelled_at is null and c.id is null and q.requester_id<>$2 and ${hasTime} and ${canHelp}`
+const openToOthers = `q.cancelled_at is null and c.id is null and q.requester_id<>$2 and ${hasTime}`
+const canClaim = `${openToOthers} and ${canHelp}`
 
 function formatDates<Row extends { availableFrom: Date; availableUntil: Date }>(row: Row) {
   return { ...row, availableFrom: row.availableFrom.toISOString(), availableUntil: row.availableUntil.toISOString() }
@@ -121,7 +123,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
       order by e.created_at desc,e.id desc limit 1
     ) relay on true
     where q.workspace_id=$1 and (
-      q.requester_id=$2 or c.helper_id=$2 or q.id=any($3::uuid[]) or (${canClaim})
+      q.requester_id=$2 or c.helper_id=$2 or q.id=any($3::uuid[]) or (${openToOthers})
     )
     order by q.created_at desc,q.id`, [workspace,userId,[...sessions.keys()]])
   const { rows: availability } = await db.query<WithDates<QuickHelpAvailability>>(`
@@ -130,9 +132,11 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
     from loopswap.quick_help_capabilities
     where workspace_id=$1 and helper_id=$2 and available_until>now()
     order by topic,meeting_mode`, [workspace,userId])
-  return { workspace, requests: requests.map(row => ({
-    ...formatDates(row), ...(sessions.get(row.id) ?? { session: null, pastSessions: [] }),
-  })), availability: availability.map(formatDates) }
+  const views = requests.map(formatDates)
+  return { workspace, requests: views.filter(row => row.requesterId === userId || row.claim || row.canClaim || sessions.has(row.id))
+    .map(row => ({ ...row, ...(sessions.get(row.id) ?? { session: null, pastSessions: [] }) })),
+    discovery: views.filter(row => row.requesterId !== userId && row.status === 'open').map(quickHelpSummary),
+    availability: availability.map(formatDates) }
 }
 
 export async function writeQuickHelp(db: PoolClient, userId: string, requestId: string, input: unknown) {

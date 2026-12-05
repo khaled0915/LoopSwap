@@ -68,4 +68,13 @@ export type QuickHelpSnapshot = {
   workspace: CampusSnapshot['workspace']
   requests: QuickHelpRequestView[]
   availability: QuickHelpAvailability[]
+  discovery?: QuickHelpSummary[]
+}
+
+export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'topic' | 'courseCode' |
+  'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' | 'availableUntil' | 'canClaim'>
+
+export function quickHelpSummary({ id, title, requesterName, topic, courseCode, urgency, durationMins,
+  meetingMode, availableFrom, availableUntil, canClaim }: QuickHelpSummary): QuickHelpSummary {
+  return { id, title, requesterName, topic, courseCode, urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim }
 }

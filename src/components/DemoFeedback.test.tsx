@@ -10,11 +10,11 @@ vi.mock('../lib/supabase', async importOriginal => ({
   isSupabaseConfigured: true, load: vi.fn(), save: vi.fn(),
 }))
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear() })
 
 it('preserves the draft through an uncertain cloud write and reopens the exchange on reconnect', async () => {
   vi.stubGlobal('scrollTo', () => {})
-  history.replaceState(null, '', '/#post')
+  history.replaceState(null, '', '/#create/exchange')
   sessionStorage.setItem('loopswap.mode','guest')
   const snapshot = { revision: 1, market: seed() }
   let finishRead!: (snapshot: Snapshot) => void
@@ -22,7 +22,7 @@ it('preserves the draft through an uncertain cloud write and reopens the exchang
     .mockResolvedValue(snapshot)
   vi.mocked(save).mockRejectedValueOnce(new ConnectionError('Failed to fetch'))
   render(<App />)
-  expect(screen.getByRole('status', { name: 'Loading Post' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Post swap request' })).toHaveProperty('disabled',true)
   await act(async () => finishRead(snapshot))
   expect(screen.getByText('Live DB')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Offered skill'), { target: { value: 'Testing' } })

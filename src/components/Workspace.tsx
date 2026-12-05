@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { activityLink, createLink, exploreLink, useRoute } from '../lib/navigation'
+import { emptyProfileDetails, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
+import type { QuickHelpDraft } from '../lib/quickHelpContract'
+import { defaultDraft, type Draft, type Intent } from '../lib/skillExchange'
+import { activityCounts, ongoingActivity, personalHelp, personalRings } from '../lib/studentActivity'
+import { recommendedSwaps } from '../lib/swapOpportunities'
+import type { Demo } from '../lib/useDemoExchange'
+import { useDeviceDraft } from '../lib/useDeviceDraft'
+import type { QuickHelpConnection } from '../lib/useQuickHelp'
+import { Activity } from './Activity'
+import { AppFrame } from './AppFrame'
+import { DemoFeedback, LoadingScreen } from './DemoFeedback'
+import { Engine } from './Engine'
+import { Explore } from './Explore'
+import { ActivityLinks, Home } from './Home'
+import { Post } from './Post'
+import { QuickHelpExplore, QuickHelpFeedback } from './QuickHelpExplore'
+import { defaultHelpDraft, QuickHelpPost } from './QuickHelpForms'
+import { QuickHelpDemoTools } from './QuickHelpPage'
+import { RequestModePicker } from './RequestModePicker'
+import { StudentProfile } from './StudentProfile'
+
+const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
+  engine: 'Engine & Demo', attention: 'Needs attention' } as const
+
+export function Workspace({ demo, profile, identity, help, helpActor, modeActions, profileActions, resetHelp, confirmed = false, saveProfile }: {
+  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection; helpActor: string; modeActions?: ReactNode;
+  profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; confirmed?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
+}) {
+  const { route,hash } = useRoute()
+  const scope = demo.guest ? 'guest.' + helpActor : (demo.canRunDemo ? 'showcase.' : 'campus.') + profile.id
+  const swap = useDeviceDraft(scope,'exchange',defaultDraft)
+  const quick = useDeviceDraft(scope,'quick-help',defaultHelpDraft)
+  const [pendingPrefill,setPendingPrefill] = useState<Draft>()
+  const active = useRef(false)
+  const personal = personalHelp(help.snapshot?.requests ?? [],helpActor)
+  const rings = personalRings(demo.exchange,profile.id)
+  const counts = activityCounts(rings,personal,helpActor)
+  const ongoing = ongoingActivity(demo.exchange,rings,personal,helpActor)
+  const attention = ongoing.filter(item => item.attention)
+  const details = profile.details ?? emptyProfileDetails
+  const page = route.page
+  const service = 'service' in route ? route.service : undefined
+  const item = 'item' in route ? route.item : undefined
+  const suggestions = demo.ready && (page === 'home' || (page === 'explore' && service === 'exchange' && item))
+    ? recommendedSwaps(demo.exchange,profile,swap.id,swap.edited ? swap.value : null,details.teachSkills,details.learnSkills) : []
+  const suggestedOffer = suggestions.find(suggestion => suggestion.id === item)?.offer
+  const showHelpFeedback = service === 'quick-help' || page === 'home' || page === 'attention' || page === 'profile'
+  const draftEditable = !(demo.busy || (swap.attempted && demo.readError))
+  const helpEditable = !(help.busy || (quick.attempted && help.readError))
+  const swapSaved = swap.attempted && demo.ready && !demo.readError &&
+    demo.exchange.intents.some(intent => intent.id === swap.id && intent.userId === profile.id)
+  const helpSaved = quick.attempted && help.ready && !help.readError &&
+    personal.some(request => request.id === quick.id && request.requesterId === helpActor)
+
+  useEffect(() => { active.current = true; return () => { active.current = false } },[])
+  useEffect(() => {
+    document.title = labels[page] + ' · LoopSwap AIUB'
+    window.scrollTo(0,0)
+    setPendingPrefill(undefined)
+  },[hash,page])
+  useEffect(() => { if (swapSaved) swap.clear(swap.id) },[swap,swapSaved])
+  useEffect(() => { if (helpSaved) quick.clear(quick.id) },[quick,helpSaved])
+
+  function fill(next: Draft) {
+    swap.update(next)
+    setPendingPrefill(undefined)
+    location.hash = createLink('exchange')
+  }
+  async function submitSwap(post: Intent) {
+    if (!demo.writable || swapSaved) return
+    swap.markAttempted()
+    const sent = demo.guest ? await demo.dispatch({ type: 'post', post }) : await demo.dispatch({ type: 'post', post },swap.requestId)
+    if (!sent) return
+    swap.clear(post.id)
+    if (active.current && location.hash === hash) location.hash = activityLink('exchange','posts')
+  }
+  async function submitHelp(request: QuickHelpDraft) {
+    if (!help.writable || helpSaved) return
+    quick.markAttempted()
+    if (!await help.dispatch({ type: 'createRequest', helpRequestId: quick.id, request },quick.requestId)) return
+    quick.clear(quick.id)
+    if (active.current && location.hash === hash) location.hash = activityLink('quick-help','requests',quick.id)
+  }
+
+  return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length}>
+    <main aria-label={labels[page]}>
+      <div className="mode-bar"><span>{demo.guest ? 'Judge demo' : demo.canRunDemo ? 'Showcase sandbox' : 'Campus Skill Exchange'}</span>{modeActions}</div>
+      {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}
+      {showHelpFeedback && <QuickHelpFeedback connection={help} />}
+      {page !== 'home' && page !== 'engine' && <h1>{labels[page]}</h1>}
+      {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} choose={mode => {
+        location.hash = page === 'create' ? createLink(mode) : exploreLink(mode)
+      }} />}
+      {page === 'home' && <Home name={profile.name} counts={counts} activities={ongoing} help={help}
+        swaps={suggestions}
+        exchangeReady={demo.ready} exchangeError={demo.readError} />}
+      {page === 'attention' && <>
+        {attention.length ? <ActivityLinks items={attention} /> : <section className="surface"><h2>You’re caught up</h2>
+          <p>Invitations and activities that need a response appear here.</p></section>}
+      </>}
+      {page === 'explore' && service === 'exchange' && (demo.ready
+        ? <Explore key={item ?? 'browse'} demo={demo} profile={profile} draft={{ ...swap.value, offerSkill: suggestedOffer ?? swap.value.offerSkill }}
+          draftId={swap.id} item={item}
+          prefill={next => { if (swap.edited) setPendingPrefill(next); else fill(next) }} />
+        : !demo.readError && <LoadingScreen label="Swap discovery" />)}
+      {pendingPrefill && page === 'explore' && <section className="notice" role="alert">
+        <h2>Replace your swap draft?</h2><p>You already have a swap request in progress.</p>
+        <div className="chips"><a className="secondary" href={createLink('exchange')}>Open my draft</a>
+          <button onClick={() => { swap.clear(); fill(pendingPrefill) }}>Discard and prepare swap</button>
+          <button onClick={() => setPendingPrefill(undefined)}>Keep browsing</button></div>
+      </section>}
+      {page === 'explore' && service === 'quick-help' && <>
+        {resetHelp && <QuickHelpDemoTools connection={help} reset={resetHelp} />}
+        {!help.ready && !help.readError && <LoadingScreen label="Quick Help discovery" />}
+        {help.ready && <QuickHelpExplore key={item ?? 'browse'} connection={help} courses={details.courses} item={item} guest={demo.guest} />}
+      </>}
+      {page === 'create' && service === 'exchange' && <>
+        {!swap.persistent && <p className="notice" role="status">Browser storage is unavailable. Keep this tab open to retain your draft.</p>}
+        <Post demo={demo} profile={profile} id={swap.id} draft={swap.value} submit={submitSwap}
+          update={value => { if (draftEditable) swap.update(value) }} discard={swap.edited ? () => swap.clear() : undefined} />
+      </>}
+      {page === 'create' && service === 'quick-help' && <>
+        {!quick.persistent && <p className="notice" role="status">Browser storage is unavailable. Keep this tab open to retain your draft.</p>}
+        <QuickHelpPost connection={help} draft={quick.value} submit={submitHelp}
+          update={value => { if (helpEditable) quick.update(value) }} discard={quick.edited ? () => quick.clear() : undefined} />
+      </>}
+      {page === 'activity' && <Activity route={route} demo={demo} profile={profile} help={help} rings={rings}
+        requests={personal} helpActor={helpActor} />}
+      {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} confirmed={confirmed}
+        counts={counts} helpReady={help.ready} availability={help.snapshot?.availability ?? []} save={saveProfile}
+        writable={demo.writable} actions={profileActions} />}
+      {page === 'engine' && (demo.ready ? <Engine demo={demo} userId={profile.id} /> : !demo.readError && <LoadingScreen label="Matching inspector" />)}
+    </main>
+  </AppFrame>
+}

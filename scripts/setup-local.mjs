@@ -31,6 +31,7 @@ async function setup() {
   const dbUrl = loopback(status.DB_URL,['postgresql:','postgres:'],'54322')
   const publicKey = status.PUBLISHABLE_KEY || status.ANON_KEY
   if (!publicKey) throw new Error('Pipe Supabase CLI status in env format into this script.')
+  const localAdminKey = status.SECRET_KEY || status.SERVICE_ROLE_KEY
 
   const previousConfig = await saved(stackEnv)
   const runtime = new URL(dbUrl)
@@ -51,9 +52,12 @@ async function setup() {
 
   const db = new pg.Client({ connectionString: dbUrl.href })
   const auth = createClient(api.href,publicKey,{ auth:{ persistSession:false,autoRefreshToken:false } })
+  const admin = localAdminKey && createClient(api.href,localAdminKey,{
+    auth:{ persistSession:false,autoRefreshToken:false,storageKey:'loopswap.setup.admin' },
+  })
   await db.connect()
   try {
-    for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql','quick_help_sessions.sql','quick_help_relay.sql']) {
+    for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql','quick_help_sessions.sql','quick_help_relay.sql','student_profiles.sql']) {
       await db.query(await readFile(new URL('../supabase/' + file,import.meta.url),'utf8'))
     }
     // Generated hexadecimal above. PostgreSQL DDL does not accept bind variables for role passwords.
@@ -61,12 +65,17 @@ async function setup() {
     for (const name of names) {
       const email = name + '@loopswap.example'
       const password = credentials[name.toUpperCase() + '_PASSWORD']
-      const exists = await db.query('select 1 from auth.users where lower(email)=$1',[email])
-      const result = exists.rowCount
-        ? await auth.auth.signInWithPassword({ email,password })
-        : await auth.auth.signUp({ email,password })
+      const { rows: [existing] } = await db.query('select id,email_confirmed_at from auth.users where lower(email)=$1',[email])
+      if (!existing || !existing.email_confirmed_at) {
+        if (!admin) throw new Error('Local Supabase status must include its admin key to provision showcase accounts.')
+        const provisioned = existing
+          ? await admin.auth.admin.updateUserById(existing.id,{ email_confirm: true })
+          : await admin.auth.admin.createUser({ email,password,email_confirm: true })
+        if (provisioned.error) throw new Error('Could not provision the local showcase account for ' + name + '.')
+      }
+      const result = await auth.auth.signInWithPassword({ email,password })
       if (result.error || !result.data.session) {
-        throw new Error('Could not sign in as ' + name + ': ' + (result.error?.message ?? 'Disable email confirmation for the local showcase.'))
+        throw new Error('Could not sign in as ' + name + ': ' + (result.error?.message ?? 'Local showcase session was not returned.'))
       }
     }
     await db.query(await readFile(new URL('../supabase/showcase.sql',import.meta.url),'utf8'))

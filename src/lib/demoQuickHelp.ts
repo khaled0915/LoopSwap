@@ -1,5 +1,6 @@
 import type { QuickHelpAvailability, QuickHelpCommand, QuickHelpDraft, QuickHelpEvent, QuickHelpPastSession,
   QuickHelpRequestView, QuickHelpSession, QuickHelpSessionCommand } from './quickHelpContract.js'
+import { quickHelpSummary, type QuickHelpSummary } from './quickHelpContract.js'
 import { quickHelpCommand } from './quickHelpInput.js'
 import { quickHelpStep } from './quickHelpRules.js'
 import { personas, updateMeetup, uuid } from './skillExchange.js'
@@ -48,17 +49,19 @@ function canClaim(state: DemoQuickHelpState, request: DemoRequest, actor: DemoPe
 
 export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona, now = Date.now()) {
   const requests: QuickHelpRequestView[] = []
+  const discovery: QuickHelpSummary[] = []
   for (const request of state.requests) {
     const own = request.requesterName === actor
     const helping = request.claim?.helperId === actor
     const accepted = request.claim?.status === 'accepted'
     const visibleSessions = request.pastSessions.filter(past => own || past.helperName === actor)
     const claimable = canClaim(state,request,actor,now)
-    if (!own && !helping && !claimable && !visibleSessions.length) continue
     const { cancelled, claim, session, description, handoffNote, pastSessions: _pastSessions, ...preview } = request
     const expired = Date.parse(request.availableUntil) - Math.max(now,Date.parse(request.availableFrom)) < request.durationMins * minute
     const status = cancelled ? 'cancelled' : session?.status === 'resolved' ? 'resolved' : accepted ? 'accepted'
       : expired ? 'expired' : claim ? 'claimed' : 'open'
+    if (!own && status === 'open') discovery.push(quickHelpSummary({ ...preview, canClaim: claimable }))
+    if (!own && !helping && !claimable && !visibleSessions.length) continue
     const recommendations = own && status === 'open' ? personas.flatMap(name => {
       if (!canClaim(state,request,name,now)) return []
       const capability = state.availability[name]?.find(item => sameCapability(item,request))
@@ -75,7 +78,7 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
       claim: own || helping ? claim : null, pastSessions: visibleSessions, recommendations,
       session: (own || helping) && session && claim ? { ...session, sharedWindow: sharedWindow(state,request,claim.helperName,now) } : null })
   }
-  return { requests, availability: (state.availability[actor] ?? []).filter(item => Date.parse(item.availableUntil) > now) }
+  return { requests, discovery, availability: (state.availability[actor] ?? []).filter(item => Date.parse(item.availableUntil) > now) }
 }
 
 function updateSession(state: DemoQuickHelpState, request: DemoRequest, actor: DemoPersona,

@@ -2,7 +2,11 @@ import { useState, type FormEvent } from 'react'
 import type { QuickHelpAvailability, QuickHelpDraft } from '../lib/quickHelpContract'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { fromDhakaInput } from '../lib/dhakaTime'
-import { uuid } from '../lib/skillExchange'
+
+type AvailabilityInput = { topic: string; courseCode: string; meetingMode: QuickHelpAvailability['meetingMode']; from: string; until: string }
+export type HelpFormDraft = AvailabilityInput & Pick<QuickHelpDraft,'title' | 'description' | 'urgency' | 'durationMins'>
+export const defaultHelpDraft: HelpFormDraft = { title: '', description: '', urgency: 'normal', durationMins: 15,
+  topic: '', courseCode: '', meetingMode: 'online', from: '', until: '' }
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? '')
 
@@ -14,24 +18,32 @@ function availability(data: FormData): QuickHelpAvailability {
   }
 }
 
-function AvailabilityFields({ helper = false }: { helper?: boolean }) {
+function AvailabilityFields({ helper = false, value, change }: {
+  helper?: boolean; value?: AvailabilityInput; change?: (patch: Partial<AvailabilityInput>) => void
+}) {
   return <>
     <div className="form-grid">
       <label>{helper ? 'Topic you can help with' : 'Topic or skill'}
-        <input name="topic" required maxLength={48} placeholder="JavaScript" /></label>
-      <label>Course (optional)<input name="courseCode" maxLength={24} placeholder="CSE101" /></label>
+        <input name="topic" required maxLength={48} placeholder="JavaScript" value={value?.topic} onChange={e => change?.({ topic: e.target.value })} /></label>
+      <label>Course (optional)<input name="courseCode" maxLength={24} placeholder="CSE101" value={value?.courseCode}
+        onChange={e => change?.({ courseCode: e.target.value })} /></label>
     </div>
-    <label>Meeting mode<select name="meetingMode">
+    <label>Meeting mode<select name="meetingMode" value={value?.meetingMode}
+      onChange={e => change?.({ meetingMode: e.target.value === 'campus' ? 'campus' : 'online' })}>
       <option value="online">Online</option><option value="campus">On campus</option>
     </select></label>
-    <label>Available from (Dhaka time)<input name="from" type="datetime-local" required /></label>
-    <label>Available until (Dhaka time)<input name="until" type="datetime-local" required /></label>
+    <label>Available from (Dhaka time)<input name="from" type="datetime-local" required value={value?.from}
+      onChange={e => change?.({ from: e.target.value })} /></label>
+    <label>Available until (Dhaka time)<input name="until" type="datetime-local" required value={value?.until}
+      onChange={e => change?.({ until: e.target.value })} /></label>
   </>
 }
 
-export function QuickHelpPost({ connection, posted }: { connection: QuickHelpConnection; posted: () => void }) {
-  const [helpRequestId,setHelpRequestId] = useState(uuid)
-  async function submit(e: FormEvent<HTMLFormElement>) {
+export function QuickHelpPost({ connection, draft, update, submit, discard }: {
+  connection: QuickHelpConnection; draft: HelpFormDraft; update: (draft: HelpFormDraft) => void;
+  submit: (request: QuickHelpDraft) => Promise<void>; discard?: () => void
+}) {
+  async function requestHelp(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
     const data = new FormData(form)
@@ -40,26 +52,28 @@ export function QuickHelpPost({ connection, posted }: { connection: QuickHelpCon
       urgency: data.get('urgency') === 'urgent' ? 'urgent' : 'normal',
       durationMins: Number(data.get('duration')) as QuickHelpDraft['durationMins'],
     }
-    if (await connection.dispatch({ type: 'createRequest', helpRequestId, request })) {
-      form.reset()
-      setHelpRequestId(uuid())
-      posted()
-    }
+    if (connection.writable) await submit(request)
   }
   return <>
-    <h1>Request Quick Help</h1>
+    <h2 className="form-heading">Request Quick Help</h2>
     <p className="intro">Ask for help with one problem. Share the details with the helper you accept.</p>
-    <form onSubmit={submit}>
-      <label>Request title<input name="title" required maxLength={80} placeholder="My click handler isn’t firing" /></label>
-      <label>What did you try?<textarea name="description" required rows={3} maxLength={1500} /></label>
+    <form onSubmit={requestHelp}>
+      <label>Request title<input name="title" required maxLength={80} placeholder="My click handler isn’t firing"
+        value={draft.title} onChange={e => update({ ...draft, title: e.target.value })} /></label>
+      <label>What did you try?<textarea name="description" required rows={3} maxLength={1500}
+        value={draft.description} onChange={e => update({ ...draft, description: e.target.value })} /></label>
       <div className="form-grid">
-        <label>Duration<select name="duration" defaultValue="15">
+        <label>Duration<select name="duration" value={draft.durationMins}
+          onChange={e => update({ ...draft, durationMins: Number(e.target.value) as HelpFormDraft['durationMins'] })}>
           {[10,15,20].map(value => <option key={value} value={value}>{value} minutes</option>)}
         </select></label>
-        <label>Urgency<select name="urgency"><option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
+        <label>Urgency<select name="urgency" value={draft.urgency}
+          onChange={e => update({ ...draft, urgency: e.target.value === 'urgent' ? 'urgent' : 'normal' })}>
+          <option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
       </div>
-      <AvailabilityFields />
+      <AvailabilityFields value={draft} change={patch => update({ ...draft,...patch })} />
       <button className="action" disabled={!connection.writable}>Post help request</button>
+      {discard && <button className="secondary" type="button" disabled={connection.busy} onClick={discard}>Discard Quick Help draft</button>}
     </form>
   </>
 }

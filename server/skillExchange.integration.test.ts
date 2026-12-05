@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import handler from '../api/skill-exchange'
 import { defaultDraft, makePost, personas, seed, transition, uuid } from '../src/lib/skillExchange'
 import type { CampusSnapshot } from '../src/lib/campusContract'
+import { emptyProfileDetails } from '../src/lib/profileDetails'
 
 const adminUrl = process.env.LOOPSWAP_TEST_ADMIN_URL
 const runtimeUrl = process.env.LOOPSWAP_TEST_RUNTIME_URL
@@ -188,12 +189,31 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     expect(cancelled.market.intents.filter(i => quadrilateral.members.some(m => m.intentId === i.id) && i.status === 'open')).toHaveLength(3)
   })
 
+  it('updates only the signed-in profile and keeps profile details private', async () => {
+    const [owner,other] = fixture
+    await snapshot(owner,{ type:'profile',name:'Profile owner' })
+    await snapshot(other,{ type:'profile',name:'Other participant' })
+    const details = { ...emptyProfileDetails, studentId:'25-12345-1', department:'CSE', courses:['cse101','CSE101'],
+      teachSkills:['TypeScript'], availability:'After class' }
+    const command = { type:'updateProfile',name:'Updated name',userId:other,workspace:'showcase',details }
+    const key = uuid()
+    const first = await snapshot(owner,command,key)
+    const retried = await snapshot(owner,command,key)
+    expect(first.profile).toMatchObject({ id:owner, name:'Updated name', details:{ ...details,courses:['CSE101'] } })
+    expect(retried.profile).toEqual(first.profile)
+    expect((await snapshot(other)).profile?.details?.studentId).toBe('')
+    expect(JSON.stringify(first.market)).not.toContain(details.studentId)
+    expect(await send(owner,{ ...command, details:{ ...details,meetingPreference:'unknown' } })).toHaveProperty('status',400)
+    const showcase = ids[8]
+    expect(await send(showcase,command)).toHaveProperty('status',400)
+  })
+
   it('denies direct browser access while allowing independent guest RPCs with coordination', async () => {
     const guest = await db.connect()
     try {
       await guest.query('begin')
       await guest.query('set local role anon')
-      for (const table of ['public.swap_intents','loopswap.messages']) {
+      for (const table of ['public.swap_intents','loopswap.messages','loopswap.student_profile_details']) {
         const {rows} = await guest.query(`select has_table_privilege(current_user,c.oid,'select') allowed
           from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname || '.' || c.relname = $1`,[table])
         expect(rows[0].allowed).toBe(false)
