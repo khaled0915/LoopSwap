@@ -2,7 +2,7 @@
   "id": "/",
   "name": "LoopSwap AIUB",
   "short_name": "LoopSwap",
-  "description": "Exchange campus skills through reciprocal Swap Rings.",
+  "description": "Exchange campus skills through Swap Rings and get one-way Quick Help.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

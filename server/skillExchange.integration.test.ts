@@ -163,6 +163,17 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     expect(await send(fixture[0],{ type:'reset' })).toHaveProperty('status',403)
     const showcaseUser = (await db.query<{id:string}>("select id from auth.users where email='khaled@loopswap.example'")).rows[0].id
     if (!ids.includes(showcaseUser)) ids.push(showcaseUser)
+    expect(await send(fixture[0],{ type:'reset',scenario:'three-way' })).toHaveProperty('status',403)
+    expect(await send(showcaseUser,{ type:'reset',scenario:'invalid' })).toHaveProperty('status',400)
+    const direct = await snapshot(showcaseUser,{ type:'reset',scenario:'direct' })
+    expect(direct.market.counts?.direct).toBe(2)
+    expect(direct.market.rings.map(ring => ring.members.length)).toEqual([2])
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const triple = await snapshot(showcaseUser,{ type:'reset',scenario:'three-way' })
+      expect(triple.market.counts?.direct).toBe(0)
+      expect(triple.market.rings.map(ring => ring.members.length)).toEqual([3])
+      expect(triple.market.intents).toHaveLength(5)
+    }
     const sandbox = await snapshot(showcaseUser,{ type:'reset' })
     expect(sandbox.workspace).toBe('showcase')
     expect(sandbox.market.intents).toHaveLength(4)

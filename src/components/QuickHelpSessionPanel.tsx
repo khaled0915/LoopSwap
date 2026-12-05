@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDhaka } from '../lib/dhakaTime'
+import { formatDhaka, toDhakaInput } from '../lib/dhakaTime'
 import type { QuickHelpEvent, QuickHelpPastSession, QuickHelpRequestView, QuickHelpSession } from '../lib/quickHelpContract'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { ChatPanel, MeetupForm, MeetupTime } from './CoordinationFields'
@@ -61,9 +61,9 @@ export function QuickHelpArchive({ record, requesterId, requesterName }: {
   </details>
 }
 
-export function QuickHelpSessionPanel({ request, connection, userId }: {
+export function QuickHelpSessionPanel({ request, connection, userId, guest }: {
   request: QuickHelpRequestView & { session: QuickHelpSession; claim: NonNullable<QuickHelpRequestView['claim']> }
-  connection: QuickHelpConnection; userId: string
+  connection: QuickHelpConnection; userId: string; guest: boolean
 }) {
   const [editing,setEditing] = useState(false)
   const { session, claim } = request
@@ -73,6 +73,9 @@ export function QuickHelpSessionPanel({ request, connection, userId }: {
   const canSchedule = status === 'awaiting_meetup' || status === 'scheduled'
   const canConfirm = status === 'awaiting_meetup' && meetup && Date.parse(meetup.startsAt) > Date.now()
     && !meetup.confirmedUserIds.includes(userId)
+  const firstMinute = sharedWindow && Math.ceil(Math.max(Date.now() + 5 * 60_000,Date.parse(sharedWindow.availableFrom)) / 60_000) * 60_000
+  const suggestedTime = guest && sharedWindow && firstMinute && firstMinute + request.durationMins * 60_000 <= Date.parse(sharedWindow.availableUntil)
+    ? toDhakaInput(firstMinute) : undefined
   return <>
     <div className="coordination-panel">
       <h3>Help session</h3>
@@ -86,6 +89,7 @@ export function QuickHelpSessionPanel({ request, connection, userId }: {
         {editing ? 'Hide meetup form' : meetup ? 'Propose a new time' : 'Propose a meetup'}
       </button>}
       {editing && canSchedule && <MeetupForm mode={request.meetingMode} writable={connection.writable}
+        initialTime={suggestedTime} initialLink={guest ? 'https://example.com/loopswap-demo' : undefined}
         save={async draft => {
           if (await connection.dispatch({ ...target, type: 'proposeMeetup', meetup: draft })) setEditing(false)
         }} />}

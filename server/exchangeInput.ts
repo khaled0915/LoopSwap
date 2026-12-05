@@ -1,31 +1,17 @@
 import { kinds, makePost, spots, type Command, type Profile } from '../src/lib/skillExchange.js'
-
-export class ApiError extends Error {
-  constructor(readonly status: number, message: string) { super(message) }
-}
-
-export function object(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(400, 'Invalid request.')
-  return input as Record<string, unknown>
-}
-
-export function id(input: unknown): string {
-  if (typeof input !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(input)) {
-    throw new ApiError(400, 'Invalid request ID.')
-  }
-  return input.toLowerCase()
-}
-
-export function text(input: unknown, field: string, max: number, min = 1): string {
-  const value = typeof input === 'string' ? input.trim() : ''
-  if (value.length < min || value.length > max) throw new ApiError(400, `Enter ${field} (${min}–${max} characters).`)
-  return value
-}
+import { ApiError, id, object, text } from '../src/lib/requestInput.js'
+export { ApiError, id, object, text } from '../src/lib/requestInput.js'
 
 export function exchangeCommand(input: Record<string, unknown>, actor: Profile, showcase: boolean): Command {
   const type = input.type
   if ((type === 'reset' || type === 'simulate') && !showcase) throw new ApiError(403, 'This control is available in the showcase.')
-  if (type === 'reset') return { type }
+  if (type === 'reset') {
+    const { scenario } = input
+    if (scenario !== undefined && scenario !== 'stuck' && scenario !== 'three-way' && scenario !== 'direct') {
+      throw new ApiError(400,'Choose a demo scenario.')
+    }
+    return { type, scenario }
+  }
   if (type === 'post') {
     const post = object(input.post)
     const { campusSpot, durationMins, kind } = post

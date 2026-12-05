@@ -32,7 +32,8 @@ export type QuickHelpCommand =
   | { type: 'setAvailability'; availability: QuickHelpAvailability }
   | { type: 'claimRequest'; helpRequestId: string }
   | { type: 'cancelRequest'; helpRequestId: string }
-  | { type: 'acceptClaim' | 'declineClaim'; helpRequestId: string; claimId: string }
+  | ({ type: 'acceptClaim' } & SessionTarget)
+  | ({ type: 'declineClaim' } & SessionTarget)
   | QuickHelpSessionCommand
 
 export type QuickHelpEvent = 'created' | 'claimed' | 'accepted' | 'declined' | 'meetup_proposed'

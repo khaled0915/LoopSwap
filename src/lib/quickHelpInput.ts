@@ -1,5 +1,5 @@
-import type { QuickHelpAvailability, QuickHelpCommand } from '../src/lib/quickHelpContract.js'
-import { ApiError, id, object, text } from './exchangeInput.js'
+import type { QuickHelpAvailability, QuickHelpCommand } from './quickHelpContract.js'
+import { ApiError, id, object, text } from './requestInput.js'
 
 function instant(input: unknown) {
   const value = text(input, 'an availability time', 40)

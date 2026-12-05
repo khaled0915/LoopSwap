@@ -8,6 +8,7 @@ import { Post } from './components/Post'
 import { Explore } from './components/Explore'
 import { Engine } from './components/Engine'
 import { RequestModePicker, type RequestMode } from './components/RequestModePicker'
+import type { DemoPersona } from './lib/demoQuickHelp'
 import { defaultDraft, personas, uuid, type Draft, type Profile } from './lib/skillExchange'
 import { useAccount } from './lib/useAccount'
 import { useCampusExchange } from './lib/useCampusExchange'
@@ -57,20 +58,21 @@ function Frame({ children, identity, connection, navigation }: {
   </div>
 }
 
-function Workspace({ demo, profile, identity, actions, token }: {
-  demo: Demo; profile: Profile; identity: ReactNode; actions?: ReactNode; token?: string
+function Workspace({ demo, profile, identity, actions, token, guestPersona }: {
+  demo: Demo; profile: Profile; identity: ReactNode; actions?: ReactNode; token?: string; guestPersona?: DemoPersona
 }) {
   const tab = useSyncExternalStore(subscribeToNavigation,currentTab)
   const [draft,setDraft] = useState<Draft>(defaultDraft)
   const [draftId,setDraftId] = useState(uuid)
+  const modeKey = guestPersona ? 'loopswap.guest.requestMode' : 'loopswap.requestMode'
   const [requestMode,setRequestMode] = useState<RequestMode>(() =>
-    sessionValue('loopswap.requestMode') === 'quick-help' ? 'quick-help' : 'exchange')
+    sessionValue(modeKey) === 'quick-help' ? 'quick-help' : 'exchange')
   const [openedQuickHelp,setOpenedQuickHelp] = useState(requestMode === 'quick-help')
   const requestTab = tab.id === 'post' || tab.id === 'explore' ? tab.id : null
-  const helpTab = token && requestMode === 'quick-help' ? requestTab : null
+  const helpTab = requestMode === 'quick-help' ? requestTab : null
   function chooseMode(mode: RequestMode) {
     setRequestMode(mode)
-    setSessionValue('loopswap.requestMode',mode)
+    setSessionValue(modeKey,mode)
     if (mode === 'quick-help') setOpenedQuickHelp(true)
   }
   useEffect(() => {
@@ -88,17 +90,18 @@ function Workspace({ demo, profile, identity, actions, token }: {
       {!helpTab && <DemoFeedback demo={demo} />}
       {!demo.ready && !demo.readError && <LoadingScreen label={tab.label} />}
       {demo.ready && <>
-        {token && requestTab && <RequestModePicker mode={requestMode} choose={chooseMode} />}
-        {openedQuickHelp && token && <Suspense fallback={helpTab && <LoadingScreen label="Quick Help" />}>
-          <QuickHelpPage token={token} userId={profile.id} tab={helpTab} />
+        {requestTab && <RequestModePicker mode={requestMode} choose={chooseMode} />}
+        {openedQuickHelp && <Suspense fallback={helpTab && <LoadingScreen label="Quick Help" />}>
+          {guestPersona && <QuickHelpPage guestPersona={guestPersona} tab={helpTab} />}
+          {token && <QuickHelpPage token={token} userId={profile.id} tab={helpTab} />}
         </Suspense>}
-        {tab.id === 'rings' && <Rings demo={demo} userId={profile.id}
-          prepareSwap={token ? () => chooseMode('exchange') : undefined} />}
+        {tab.id === 'rings' && <Rings demo={demo} userId={profile.id} prepareSwap={() => chooseMode('exchange')} />}
         {!helpTab && tab.id === 'post' && <Post demo={demo} profile={profile} draft={draft} update={setDraft} id={draftId}
           posted={() => { setDraftId(uuid()); setDraft(defaultDraft); location.hash = 'rings' }} />}
         {!helpTab && tab.id === 'explore' && <Explore demo={demo} profile={profile} draft={draft} draftId={draftId}
           prefill={next => { setDraft(next); location.hash = 'post' }} />}
-        {tab.id === 'engine' && <Engine demo={demo} userId={profile.id} />}
+        {tab.id === 'engine' && <Engine demo={demo} userId={profile.id}
+          openGuestHelp={guestPersona ? () => chooseMode('quick-help') : undefined} />}
       </>}
     </main>
   </Frame>
@@ -108,7 +111,7 @@ function Guest({ leave }: { leave: () => void }) {
   const demo = useDemoExchange()
   const [persona,setPersona] = useState(() => personas.find(name => name === sessionValue('loopswap.persona')) ?? personas[0])
   const profile = demo.exchange.profiles.find(p => p.name === persona)!
-  return <Workspace demo={demo} profile={profile} identity={<label className="persona">
+  return <Workspace demo={demo} profile={profile} guestPersona={persona} identity={<label className="persona">
     <select aria-label="Demo identity" value={persona} onChange={e => {
       const next = personas.find(name => name === e.target.value)
       if (next) { setPersona(next); setSessionValue('loopswap.persona',next) }

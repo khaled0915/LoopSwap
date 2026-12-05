@@ -25,6 +25,19 @@ For real signup locally, use any test email and password. The local Auth configu
 
 If you only want the browser demo, run `npm run dev -- --host` and choose **Try Demo**. It supports browser-only storage when Supabase is unavailable.
 
+## Three-minute judge demo
+
+Open LoopSwap and select **Try Demo**. Use the persona switcher in the header. For an offline run, open the deployed app online once and wait for its service worker to finish installing before turning off the connection.
+
+| Time | Show |
+| --- | --- |
+| 0:00–0:30 | In **Engine & Demo**, select **Load Direct Swap** as Khaled. Show the two-way swap between Khaled and Tanvir. |
+| 0:30–1:15 | Select **Load 3-Way Swap Ring** in **Engine & Demo**. Show the three delivery arrows. Switch through Khaled, Rafi, and Nusrat to accept each role. The ring locks on the third acceptance. |
+| 1:15–2:40 | Select **Try Quick Help Demo** in **Engine & Demo**. Reset the demo in Explore, switch to Rafi, and choose **Find requests → Claim request** on Khaled’s JavaScript question. As Khaled, accept Rafi and save the suggested meetup. As Rafi, confirm it, start the session, and mark help provided. As Khaled, confirm resolution. |
+| 2:40–3:00 | Reload and show the resolved session in **My activity**. |
+
+Loading a swap scenario replaces the demo’s swap requests and rings. Guest Quick Help saves fictional requests and chat in that browser, with its own reset. The signed-in showcase sandbox and campus workspace use their existing server-side permissions and storage.
+
 ## Try a three-way ring
 
 1. Open **Engine & Demo** and select **Reset Demo Requests** in a demo workspace.

@@ -39,7 +39,9 @@ async function rpc(name: string, args: Record<string, unknown>) {
     const { data, error, status } = await supabase.rpc(name, args).abortSignal(controller.signal)
     if (error) {
       console.error(error.message)
-      if (status === 0 || status === 408 || status >= 500) throw new ConnectionError(error.message)
+      if (error.code !== '40001' && (status === 0 || status === 408 || status >= 500)) {
+        throw new ConnectionError(error.message,error.code)
+      }
       throw new SupabaseQueryError(error.message, error.code)
     }
     return data
@@ -56,38 +58,52 @@ function demoId() {
   return id
 }
 
-export async function save(source: Source, snapshot: Snapshot, market: ExchangeState, reset = false): Promise<Snapshot> {
-  let revision = snapshot.revision + 1
-  if (source === 'Supabase') {
-    const data = await rpc('loopswap_save', {
-      p_demo: demoId(), p_revision: snapshot.revision, p_market: reset ? { ...market, reset: true } : market,
-    })
-    revision = Number(data)
-  } else {
-    const previous = localStorage.getItem(localKey)
-    if (previous && JSON.parse(previous).revision !== snapshot.revision) throw Error('Demo changed. Please retry.')
-    localStorage.setItem(localKey, JSON.stringify({ revision, market }))
-  }
-  return { revision, market }
+async function saveRemote(id: string, revision: number, market: ExchangeState, reset = false): Promise<Snapshot> {
+  const data = await rpc('loopswap_save', {
+    p_demo: id, p_revision: revision, p_market: reset ? { ...market, reset: true } : market,
+  })
+  return { revision: Number(data), market }
 }
 
-export async function load(source: Source, fallbackExchange?: ExchangeState): Promise<Snapshot> {
-  if (source === 'Supabase') {
-    const data = await rpc('loopswap_read', { p_demo: demoId() })
-    if (data) return data as Snapshot
-  } else {
-    const previous = localStorage.getItem(localKey)
-    if (previous) return JSON.parse(previous) as Snapshot
-  }
-  const market = fallbackExchange ?? seed()
+export async function save(source: Source, snapshot: Snapshot, market: ExchangeState, reset = false): Promise<Snapshot> {
+  if (source === 'Supabase') return saveRemote(demoId(),snapshot.revision,market,reset)
+  const previous = localStorage.getItem(localKey)
+  if (previous && JSON.parse(previous).revision !== snapshot.revision) throw Error('Demo changed. Please retry.')
+  const next = { revision: snapshot.revision + 1, market }
+  localStorage.setItem(localKey,JSON.stringify(next))
+  return next
+}
+
+async function readOrSeedRemote(id: string, fallbackExchange?: ExchangeState): Promise<Snapshot> {
+  const read = async () => await rpc('loopswap_read', { p_demo: id }) as Snapshot | null
+  const data = await read()
+  if (data) return data
   try {
-    return await save(source, { revision: 0, market }, market)
+    return await saveRemote(id,0,fallbackExchange ?? seed())
   } catch (e) {
-    // Another tab may have initialized the same demo while the first read was in flight.
-    if (source === 'Supabase' && e instanceof SupabaseQueryError && e.code === '40001') {
-      const data = await rpc('loopswap_read', { p_demo: demoId() })
-      if (data) return data as Snapshot
+    if (e instanceof SupabaseQueryError && e.code === '40001') {
+      const created = await read()
+      if (created) return created
     }
     throw e
   }
+}
+
+const remoteReads = new Map<string,Promise<Snapshot>>()
+
+export async function load(source: Source, fallbackExchange?: ExchangeState): Promise<Snapshot> {
+  if (source === 'Local demo') {
+    const previous = localStorage.getItem(localKey)
+    if (previous) return JSON.parse(previous) as Snapshot
+    const market = fallbackExchange ?? seed()
+    return save(source,{ revision: 0, market },market)
+  }
+  const id = demoId()
+  const inFlight = remoteReads.get(id)
+  if (inFlight) return inFlight
+  const read = () => readOrSeedRemote(id,fallbackExchange)
+  const pending = navigator.locks ? navigator.locks.request('loopswap.demo.' + id,read) : read()
+  remoteReads.set(id,pending)
+  try { return await pending }
+  finally { remoteReads.delete(id) }
 }

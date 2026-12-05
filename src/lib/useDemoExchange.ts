@@ -72,7 +72,10 @@ export function useDemoExchange() {
       apply(await save(source, snapshot, transition(snapshot.market, command), command.type === 'reset'))
       return true
     } catch (e) {
-      if (source === 'Supabase' && e instanceof SupabaseQueryError) {
+      if (e instanceof SupabaseQueryError && e.code === '40001') {
+        setError('Another tab changed this demo. Check the refreshed demo and try again.')
+        setAttempt(n => n + 1)
+      } else if (source === 'Supabase' && e instanceof SupabaseQueryError) {
         setError(e instanceof ConnectionError
           ? 'Cloud save could not be confirmed. Check the ring after reconnecting.'
           : e.message)

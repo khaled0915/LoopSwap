@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { updateMeetup, type Meetup } from '../src/lib/skillExchange.js'
 import type { QuickHelpEvent, QuickHelpSession, QuickHelpSessionCommand } from '../src/lib/quickHelpContract.js'
+import { quickHelpStep } from '../src/lib/quickHelpRules.js'
 import type { Workspace } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
 
@@ -65,13 +66,6 @@ async function assertMeetupSlot(db: PoolClient, workspace: Workspace, helpReques
   if (slot.conflict) throw new ApiError(409,'One of the students already has a Quick Help session at that time.')
 }
 
-const steps = {
-  startSession: { from: 'scheduled', to: 'in_progress', event: 'started', role: 'either' },
-  markHelpProvided: { from: 'in_progress', to: 'help_provided', event: 'help_provided', role: 'helper' },
-  confirmResolved: { from: 'help_provided', to: 'resolved', event: 'resolved', role: 'requester' },
-  requestMoreHelp: { from: 'help_provided', to: 'in_progress', event: 'needs_more_help', role: 'requester' },
-} as const
-
 export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace, userId: string,
   command: QuickHelpSessionCommand) {
   const { helpRequestId, claimId } = command
@@ -130,9 +124,6 @@ export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace
     return
   }
 
-  const step = steps[command.type]
-  const role = userId === assignment.requesterId ? 'requester' : 'helper'
-  if (step.role !== 'either' && step.role !== role) throw new ApiError(403,'This action is for the ' + step.role + '.')
-  if (step.from !== assignment.status) throw new ApiError(409,'This action is unavailable at the current session stage.')
+  const step = quickHelpStep(command.type,assignment.status,userId === assignment.requesterId)
   await save(step.to,step.event,assignment.meetup)
 }

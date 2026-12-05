@@ -31,6 +31,7 @@ export default defineConfig(({ mode }) => ({
       injectRegister: 'script',
       registerType: 'autoUpdate',
       workbox: {
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,json,png,woff2}'],
         navigateFallbackDenylist: [/^\/api\//],
       },

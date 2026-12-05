@@ -10,12 +10,12 @@ export function MeetupTime({ meetup, memberCount }: { meetup: Meetup; memberCoun
   </>
 }
 
-export function MeetupForm({ save, writable, mode }: {
-  save: (meetup: MeetupDraft) => Promise<void>; writable: boolean; mode?: 'online' | 'campus'
+export function MeetupForm({ save, writable, mode, initialTime = '', initialLink = '' }: {
+  save: (meetup: MeetupDraft) => Promise<void>; writable: boolean; mode?: 'online' | 'campus'; initialTime?: string; initialLink?: string
 }) {
-  const [startsAt,setStartsAt] = useState('')
+  const [startsAt,setStartsAt] = useState(initialTime)
   const [place,setPlace] = useState(mode === 'online' ? 'Online' : spots[0])
-  const [link,setLink] = useState('')
+  const [link,setLink] = useState(initialLink)
   return <form onSubmit={e => {
     e.preventDefault()
     void save({ startsAt: fromDhakaInput(startsAt), place, link: place === 'Online' ? link : undefined })

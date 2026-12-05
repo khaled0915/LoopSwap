@@ -3,7 +3,7 @@ import type { QuickHelpAvailability, QuickHelpPastSession, QuickHelpRequestView,
   QuickHelpSnapshot } from '../src/lib/quickHelpContract.js'
 import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
-import { quickHelpCommand } from './quickHelpInput.js'
+import { quickHelpCommand } from '../src/lib/quickHelpInput.js'
 import { addQuickHelpEvent, cancelQuickHelpRequest, writeQuickHelpSession } from './quickHelpSession.js'
 
 type WithDates<T> = Omit<T, 'availableFrom' | 'availableUntil'> & { availableFrom: Date; availableUntil: Date }

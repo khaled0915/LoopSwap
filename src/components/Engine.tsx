@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { findSwapRings } from '../lib/cycleEngine'
+import type { DemoScenario } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 
-export function Engine({ demo, userId }: { demo: Demo; userId: string }) {
+export function Engine({ demo, userId, openGuestHelp }: { demo: Demo; userId: string; openGuestHelp?: () => void }) {
   const [message, setMessage] = useState('')
   const { intents, rings } = demo.exchange
   // Replay the active market immediately before reservation so a just-closed cycle stays inspectable.
@@ -10,17 +11,23 @@ export function Engine({ demo, userId }: { demo: Demo; userId: string }) {
   const report = findSwapRings(posts)
   const triple = rings.find(r => r.status === 'proposed' && r.members.length === 3)
   const name = (id: string) => posts.find(i => i.id === id)?.userName ?? id
+  async function loadScenario(scenario: DemoScenario) {
+    if (!await demo.dispatch({ type: 'reset', scenario })) return
+    if (scenario === 'stuck') setMessage('Demo requests restored. Four requests are open.')
+    else location.hash = 'rings'
+  }
   return <>
     <p className="eyebrow">{demo.canRunDemo ? 'Judge controls' : 'Matching engine'}</p><h1>Engine &amp; Demo</h1>
-    <p className="intro">{demo.source} · {intents.filter(i => i.status === 'open').length} open intents</p>
+    <p className="intro">{demo.source} · {intents.filter(i => i.status === 'open').length} open swap requests</p>
     {demo.canRunDemo && <section className="surface"><h2>Run the demo</h2>
-      <p>Reset this demo, then post Docker for Figma as Khaled to connect Rafi and Nusrat.</p>
-      <button className="secondary" disabled={!demo.writable} onClick={async () => {
-        if (await demo.dispatch({ type: 'reset' })) setMessage('Demo requests restored. Four requests are open.')
-      }}>Reset Demo Requests (0 Direct Matches)</button>
-      <button className="action" disabled={!triple || !demo.writable} onClick={async () => {
-        if (triple && await demo.dispatch({ type: 'simulate', ringId: triple.id, userId })) setMessage('All three members accepted. Ring locked.')
-      }}>Simulate 3-Way Lock</button>
+      <p>Load a scenario to replace the demo swaps. To build the three-way ring yourself, reset the demo and post Docker for Figma as Khaled.</p>
+      <button className="action" disabled={!demo.writable} onClick={() => void loadScenario('three-way')}>Load 3-Way Swap Ring</button>
+      <button className="secondary" disabled={!demo.writable} onClick={() => void loadScenario('direct')}>Load Direct Swap</button>
+      <button className="secondary" disabled={!demo.writable} onClick={() => void loadScenario('stuck')}>Reset Demo Requests (0 Direct Matches)</button>
+      {triple && <button className="secondary" disabled={!demo.writable} onClick={async () => {
+        if (await demo.dispatch({ type: 'simulate', ringId: triple.id, userId })) setMessage('All three members accepted. Ring locked.')
+      }}>Simulate 3-Way Lock</button>}
+      {openGuestHelp && <a className="secondary panel-link" href="#explore" onClick={openGuestHelp}>Try Quick Help Demo</a>}
       {message && <p role="status">{message}</p>}
     </section>}
     <details className="surface"><summary>Live Algorithm Inspector</summary>

@@ -21,7 +21,8 @@ export type ExchangeState = {
   busyUserIds?: string[]; counts?: { direct: number; active: number }
 }
 export type Draft = Pick<Intent, 'offerSkill' | 'needSkill' | 'courseCode' | 'durationMins' | 'slot' | 'campusSpot' | 'kind'>
-export type Command = { type: 'post'; post: Intent } | { type: 'reset' } |
+export type DemoScenario = 'stuck' | 'three-way' | 'direct'
+export type Command = { type: 'post'; post: Intent } | { type: 'reset'; scenario?: DemoScenario } |
   { type: 'withdraw'; intentId: string; userId: string } |
   { type: 'accept' | 'complete' | 'simulate' | 'cancel'; ringId: string; userId: string } |
   { type: 'proposeMeetup'; ringId: string; userId: string; meetup: MeetupDraft } |
@@ -45,15 +46,20 @@ export function makePost(profile: Profile, draft: Draft, id: string): Intent {
 export function skillLabel(tag: string) {
   return skills.find(s => s.toLowerCase() === tag.toLowerCase()) ?? tag
 }
-export function seed(profiles = personas.map(name => ({ id: uuid(), name: String(name) }))) : ExchangeState {
-  const [, rafi, nusrat, tanvir] = personas.map(name => profiles.find(p => p.name === name)!)
+export function seed(profiles = personas.map(name => ({ id: uuid(), name: String(name) })),
+  scenario: DemoScenario = 'stuck'): ExchangeState {
+  const [khaled, rafi, nusrat, tanvir] = personas.map(name => profiles.find(p => p.name === name)!)
+  const batch = uuid().slice(0,-1)
   const intents = [
-    makePost(rafi, { ...defaultDraft, offerSkill: 'Figma', needSkill: 'Algorithms', campusSpot: 'Library 4F' }, uuid()),
-    makePost(nusrat, { ...defaultDraft, offerSkill: 'Algorithms', needSkill: 'Docker' }, uuid()),
-    makePost(tanvir, { ...defaultDraft, offerSkill: 'SQL', needSkill: 'Python', kind: 'Project Partner' }, uuid()),
-    makePost(tanvir, { ...defaultDraft, offerSkill: 'Assembly', needSkill: 'LaTeX', campusSpot: 'Annex 3' }, uuid()),
+    makePost(rafi, { ...defaultDraft, offerSkill: 'Figma', needSkill: 'Algorithms', campusSpot: 'Library 4F' }, batch + '1'),
+    makePost(nusrat, { ...defaultDraft, offerSkill: 'Algorithms', needSkill: 'Docker' }, batch + '2'),
+    makePost(tanvir, { ...defaultDraft, offerSkill: 'SQL', needSkill: 'Python', kind: 'Project Partner' }, batch + '3'),
+    makePost(tanvir, { ...defaultDraft, offerSkill: 'Assembly', needSkill: 'LaTeX', campusSpot: 'Annex 3' }, batch + '4'),
   ]
-  return { profiles, intents, rings: [] }
+  const exchange: ExchangeState = { profiles, intents, rings: [] }
+  if (scenario === 'stuck') return exchange
+  const draft = scenario === 'direct' ? { ...defaultDraft, offerSkill: 'Python', needSkill: 'SQL' } : defaultDraft
+  return reserveMatches(exchange,[...intents,makePost(khaled,draft,batch + '0')])
 }
 
 export class ExchangeRuleError extends Error {}
@@ -83,7 +89,7 @@ export function updateMeetup(input: MeetupDraft, userId: string, now = Date.now(
 }
 
 export function transition(exchange: ExchangeState, command: Command): ExchangeState {
-  if (command.type === 'reset') return seed(exchange.profiles)
+  if (command.type === 'reset') return seed(exchange.profiles,command.scenario)
   if (command.type === 'post') {
     const post = command.post
     if (exchange.intents.some(i => i.id === post.id)) return exchange

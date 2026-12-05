@@ -85,8 +85,8 @@ export function Rings({ demo, userId, prepareSwap }: { demo: Demo; userId: strin
   return <>
     <p className="eyebrow"><Orbit size={14} /> AIUB campus</p><h1>Swap rings</h1>
     <p className="intro">Share a skill with one student and learn from another.</p>
-    <div className="stats"><div><strong>{direct}</strong>1-to-1 Matches</div>
-      <div className={count ? 'matched' : ''}><strong>{count}</strong>LoopSwap Matches</div></div>
+    <div className="stats"><div><strong>{direct}</strong>Students in direct swaps</div>
+      <div className={count ? 'matched' : ''}><strong>{count}</strong>Students in Swap Rings</div></div>
     {rings.length === 0 && <section className="ring-card"><h2>Your first ring</h2><p>Post what you can teach and what you want to learn. A ring appears when every member has a match.</p></section>}
     {[...rings].reverse().map(r => <RingCard key={r.id + ':' + userId} ring={r} demo={demo} userId={userId} />)}
     <a className="action" href="#post" onClick={prepareSwap}>Post a swap request <ArrowRight size={18} /></a>

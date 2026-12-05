@@ -25,8 +25,8 @@ export function QuickHelpFeedback({ connection }: { connection: QuickHelpConnect
   </>
 }
 
-function RequestCard({ request, connection, userId, claimed }: {
-  request: QuickHelpRequestView; connection: QuickHelpConnection; userId: string; claimed: () => void
+function RequestCard({ request, connection, userId, claimed, guest }: {
+  request: QuickHelpRequestView; connection: QuickHelpConnection; userId: string; claimed: () => void; guest: boolean
 }) {
   const own = request.requesterId === userId
   const [confirmCancel,setConfirmCancel] = useState(false)
@@ -61,7 +61,7 @@ function RequestCard({ request, connection, userId, claimed }: {
     </>}
     {session && claim && <details open={session.status !== 'resolved'}>
       <summary>{session.status === 'resolved' ? 'View completed session' : 'Open help session'}</summary>
-      <QuickHelpSessionPanel key={claim.id} request={{ ...request, session, claim }} connection={connection} userId={userId} />
+      <QuickHelpSessionPanel key={claim.id} request={{ ...request, session, claim }} connection={connection} userId={userId} guest={guest} />
     </details>}
     {!!request.pastSessions.length && <div className="coordination-panel">
       <h3>Previous sessions</h3>
@@ -80,7 +80,7 @@ function RequestCard({ request, connection, userId, claimed }: {
   </article>
 }
 
-export function QuickHelpExplore({ connection, userId }: { connection: QuickHelpConnection; userId: string }) {
+export function QuickHelpExplore({ connection, userId, guest = false }: { connection: QuickHelpConnection; userId: string; guest?: boolean }) {
   const [view,setView] = useState<'activity' | 'find'>('activity')
   const activity = view === 'activity'
   const requests = connection.snapshot?.requests.filter(request => activity
@@ -101,7 +101,7 @@ export function QuickHelpExplore({ connection, userId }: { connection: QuickHelp
         </li>)}
       </ul>}
     </details>}
-    {requests.map(request => <RequestCard key={request.id} request={request} connection={connection} userId={userId}
+    {requests.map(request => <RequestCard key={request.id} request={request} connection={connection} userId={userId} guest={guest}
       claimed={() => setView('activity')} />)}
     {!requests.length && <section className="surface">
       <h2>{activity ? 'No Quick Help activity yet' : 'No matching requests'}</h2>
