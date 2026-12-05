@@ -76,7 +76,7 @@ function RingCard({ ring, demo, userId }: { ring: Ring; demo: Demo; userId: stri
   </section>
 }
 
-export function Rings({ demo, userId }: { demo: Demo; userId: string }) {
+export function Rings({ demo, userId, prepareSwap }: { demo: Demo; userId: string; prepareSwap?: () => void }) {
   const { intents, rings } = demo.exchange
   const direct = demo.exchange.counts?.direct ?? findSwapRings(intents
     .filter(i => i.status === 'open' || i.status === 'in_ring').map(i => ({ ...i, status: 'open' }))).directMatchCount
@@ -89,6 +89,6 @@ export function Rings({ demo, userId }: { demo: Demo; userId: string }) {
       <div className={count ? 'matched' : ''}><strong>{count}</strong>LoopSwap Matches</div></div>
     {rings.length === 0 && <section className="ring-card"><h2>Your first ring</h2><p>Post what you can teach and what you want to learn. A ring appears when every member has a match.</p></section>}
     {[...rings].reverse().map(r => <RingCard key={r.id + ':' + userId} ring={r} demo={demo} userId={userId} />)}
-    <a className="action" href="#post">Post a swap intent <ArrowRight size={18} /></a>
+    <a className="action" href="#post" onClick={prepareSwap}>Post a swap request <ArrowRight size={18} /></a>
   </>
 }

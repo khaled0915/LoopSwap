@@ -8,8 +8,8 @@ const api = {
   failure: 'The Quick Help request failed.',
 }
 
-export function useQuickHelp(token: string) {
-  return usePrivateSnapshot<QuickHelpSnapshot, QuickHelpCommand>(api,token)
+export function useQuickHelp(token: string, enabled: boolean) {
+  return usePrivateSnapshot<QuickHelpSnapshot, QuickHelpCommand>(api,token,enabled)
 }
 
 export type QuickHelpConnection = ReturnType<typeof useQuickHelp>

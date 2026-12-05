@@ -42,6 +42,8 @@ If you only want the browser demo, run `npm run dev -- --host` and choose **Try 
 
 ## Try a Quick Help session
 
+On **Post** and **Explore**, use **Skill Exchange** to trade skills through a Swap Ring or **Quick Help** to request or volunteer for one-way help. In Explore, **My Requests** lists your swaps, and **My activity** lists your Quick Help requests and sessions.
+
 1. Sign in as two showcase students in separate browser profiles. As the helper, go to **Explore → Quick Help → Find requests → Offer help**. Save a topic, meeting mode, and future availability in Dhaka time.
 2. As the requester, go to **Post → Quick Help** and post a short question with the same topic, mode, and overlapping availability. **My activity** shows suggested helpers and reasons.
 3. Switch to the helper, claim the request, then switch back to the requester and accept the helper. Both can now see the request details and private chat.

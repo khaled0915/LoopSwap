@@ -7,6 +7,7 @@ import { Rings } from './components/Rings'
 import { Post } from './components/Post'
 import { Explore } from './components/Explore'
 import { Engine } from './components/Engine'
+import { RequestModePicker, type RequestMode } from './components/RequestModePicker'
 import { defaultDraft, personas, uuid, type Draft, type Profile } from './lib/skillExchange'
 import { useAccount } from './lib/useAccount'
 import { useCampusExchange } from './lib/useCampusExchange'
@@ -62,12 +63,15 @@ function Workspace({ demo, profile, identity, actions, token }: {
   const tab = useSyncExternalStore(subscribeToNavigation,currentTab)
   const [draft,setDraft] = useState<Draft>(defaultDraft)
   const [draftId,setDraftId] = useState(uuid)
-  const [helpMode,setHelpMode] = useState(() => sessionValue('loopswap.requestMode') === 'quick-help')
-  const canChooseMode = !!token && (tab.id === 'post' || tab.id === 'explore')
-  const showHelp = canChooseMode && helpMode
-  function chooseMode(help: boolean) {
-    setHelpMode(help)
-    setSessionValue('loopswap.requestMode',help ? 'quick-help' : 'exchange')
+  const [requestMode,setRequestMode] = useState<RequestMode>(() =>
+    sessionValue('loopswap.requestMode') === 'quick-help' ? 'quick-help' : 'exchange')
+  const [openedQuickHelp,setOpenedQuickHelp] = useState(requestMode === 'quick-help')
+  const requestTab = tab.id === 'post' || tab.id === 'explore' ? tab.id : null
+  const helpTab = token && requestMode === 'quick-help' ? requestTab : null
+  function chooseMode(mode: RequestMode) {
+    setRequestMode(mode)
+    setSessionValue('loopswap.requestMode',mode)
+    if (mode === 'quick-help') setOpenedQuickHelp(true)
   }
   useEffect(() => {
     document.title = tab.label + ' · LoopSwap AIUB'
@@ -81,20 +85,18 @@ function Workspace({ demo, profile, identity, actions, token }: {
   </nav>}>
     <main aria-label={tab.label}>
       {actions}
-      <DemoFeedback demo={demo} />
+      {!helpTab && <DemoFeedback demo={demo} />}
       {!demo.ready && !demo.readError && <LoadingScreen label={tab.label} />}
       {demo.ready && <>
-        {canChooseMode && <div className="chips" role="group" aria-label="Request mode">
-          <button aria-pressed={!helpMode} onClick={() => chooseMode(false)}>Skill Exchange</button>
-          <button aria-pressed={helpMode} onClick={() => chooseMode(true)}>Quick Help</button>
-        </div>}
-        {showHelp && token && <Suspense fallback={<LoadingScreen label="Quick Help" />}>
-          <QuickHelpPage token={token} userId={profile.id} tab={tab.id === 'post' ? 'post' : 'explore'} />
+        {token && requestTab && <RequestModePicker mode={requestMode} choose={chooseMode} />}
+        {openedQuickHelp && token && <Suspense fallback={helpTab && <LoadingScreen label="Quick Help" />}>
+          <QuickHelpPage token={token} userId={profile.id} tab={helpTab} />
         </Suspense>}
-        {tab.id === 'rings' && <Rings demo={demo} userId={profile.id} />}
-        {!showHelp && tab.id === 'post' && <Post demo={demo} profile={profile} draft={draft} update={setDraft} id={draftId}
+        {tab.id === 'rings' && <Rings demo={demo} userId={profile.id}
+          prepareSwap={token ? () => chooseMode('exchange') : undefined} />}
+        {!helpTab && tab.id === 'post' && <Post demo={demo} profile={profile} draft={draft} update={setDraft} id={draftId}
           posted={() => { setDraftId(uuid()); setDraft(defaultDraft); location.hash = 'rings' }} />}
-        {!showHelp && tab.id === 'explore' && <Explore demo={demo} profile={profile} draft={draft} draftId={draftId}
+        {!helpTab && tab.id === 'explore' && <Explore demo={demo} profile={profile} draft={draft} draftId={draftId}
           prefill={next => { setDraft(next); location.hash = 'post' }} />}
         {tab.id === 'engine' && <Engine demo={demo} userId={profile.id} />}
       </>}

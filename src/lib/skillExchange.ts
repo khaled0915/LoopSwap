@@ -4,6 +4,10 @@ export const personas = ['Khaled', 'Rafi', 'Nusrat', 'Tanvir'] as const
 export const skills = ['Docker', 'Figma', 'Algorithms', 'React', 'SQL', 'Assembly', 'LaTeX']
 export const spots = ['Annex 3', 'Library 4F', 'D-Building', 'Online']
 export const kinds = ['Micro-Help', 'Project Partner'] as const
+
+export function swapKindLabel(kind: typeof kinds[number]) {
+  return kind === 'Micro-Help' ? 'Short swap' : kind
+}
 export type Intent = SwapIntent & { campusSpot: string; kind: typeof kinds[number] }
 export type Profile = { id: string; name: string }
 export type Member = { intentId: string; accepted: boolean; completed: boolean }

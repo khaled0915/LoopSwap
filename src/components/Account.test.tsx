@@ -90,3 +90,38 @@ it('requests password recovery and accepts a replacement password after the reco
   await waitFor(() => expect(mocks.updateUser).toHaveBeenCalledWith({password:'New Password 28'}))
   await screen.findByRole('heading',{name:'Set up your profile'})
 })
+
+it('keeps request modes distinct and preserves the Quick Help draft when switching', async () => {
+  const session = testSession('fake-request-modes-session','Campus Student')
+  const fetchRequest = vi.fn(async (path: string) => Response.json(path === '/api/quick-help'
+    ? { workspace:'campus',requests:[],availability:[] }
+    : { profile:{ id:session.user.id,name:'Campus Student' },workspace:'campus',market:emptyExchange }))
+  vi.stubGlobal('fetch',fetchRequest)
+  render(<App />)
+  act(() => mocks.notify('SIGNED_IN',session))
+  await screen.findByRole('heading',{name:'Swap rings'})
+
+  fireEvent.click(screen.getByRole('link',{name:'Post a swap request'}))
+  await screen.findByRole('heading',{name:'Post a swap'})
+  expect(screen.getByRole('button',{name:'Skill Exchange'}).getAttribute('aria-pressed')).toBe('true')
+  expect(fetchRequest.mock.calls.some(([path]) => path === '/api/quick-help')).toBe(false)
+  fireEvent.click(screen.getByRole('button',{name:'Quick Help'}))
+  await screen.findByRole('heading',{name:'Request Quick Help'})
+  fireEvent.change(screen.getByRole('textbox',{name:'Request title'}),{target:{value:'Review a React handler'}})
+  fireEvent.click(screen.getByRole('link',{name:'Explore'}))
+  await screen.findByRole('heading',{name:'No Quick Help activity yet'})
+  expect(screen.queryByRole('textbox',{name:'Request title'})).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Skill Exchange'}))
+  fireEvent.click(screen.getByRole('button',{name:'My Requests'}))
+  await screen.findByRole('heading',{name:'No swap requests yet'})
+  expect(screen.queryByRole('group',{name:'Swap filters'})).toBeNull()
+
+  fireEvent.click(screen.getByRole('button',{name:'Quick Help'}))
+  fireEvent.click(screen.getByRole('link',{name:'Rings'}))
+  await screen.findByRole('heading',{name:'Swap rings'})
+  fireEvent.click(screen.getByRole('link',{name:'Post a swap request'}))
+  await screen.findByRole('heading',{name:'Post a swap'})
+  fireEvent.click(screen.getByRole('button',{name:'Quick Help'}))
+  const draft = await screen.findByRole<HTMLInputElement>('textbox',{name:'Request title'})
+  expect(draft.value).toBe('Review a React handler')
+})

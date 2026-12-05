@@ -1,5 +1,5 @@
 import { previewRing } from '../lib/cycleEngine'
-import { kinds, makePost, skills, spots, type Draft, type Profile } from '../lib/skillExchange'
+import { kinds, makePost, skills, spots, swapKindLabel, type Draft, type Profile } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 
 interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Draft) => void; id: string; posted: () => void }
@@ -10,7 +10,7 @@ export function Post({ demo, profile, draft, update, id, posted }: Props) {
   const preview = valid && previewRing(demo.exchange.intents, post,demo.exchange.busyUserIds)
   function set<K extends keyof Draft>(field: K, value: Draft[K]) { update({ ...draft, [field]: value }) }
   return <>
-    <p className="eyebrow">Swap intent</p><h1>Post a swap</h1>
+    <h1>Post a swap</h1>
     <form onSubmit={async e => {
       e.preventDefault()
       if (valid && await demo.dispatch({ type: 'post', post })) posted()
@@ -28,14 +28,16 @@ export function Post({ demo, profile, draft, update, id, posted }: Props) {
         <label>Campus spot<select value={draft.campusSpot} onChange={e => set('campusSpot', e.target.value)}>
           {spots.map(s => <option key={s}>{s}</option>)}</select></label>
         <label>Course (optional)<input maxLength={24} value={draft.courseCode ?? ''} placeholder="CSE305" onChange={e => set('courseCode', e.target.value)} /></label>
-        <label>Request type<select value={draft.kind} onChange={e => set('kind', e.target.value as Draft['kind'])}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
+        <label>Swap type<select value={draft.kind} onChange={e => set('kind', e.target.value as Draft['kind'])}>
+          {kinds.map(kind => <option key={kind} value={kind}>{swapKindLabel(kind)}</option>)}
+        </select></label>
       </div>
       <label>Available time<input value={draft.slot} required maxLength={64} onChange={e => set('slot', e.target.value)} /></label>
       <p className={preview ? 'notice match' : 'notice'} role="status">{preview
         ? demo.guest ? `This post will immediately close a ${preview.intentIds.length}-way Swap Ring!`
           : `This post could close a ${preview.intentIds.length}-way Swap Ring.`
         : valid ? 'Your post will be available for a future ring.' : 'Choose two different skills and an available time.'}</p>
-      <button className="action" disabled={!valid || !demo.writable}>Post intent</button>
+      <button className="action" disabled={!valid || !demo.writable}>Post swap request</button>
     </form>
   </>
 }

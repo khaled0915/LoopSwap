@@ -30,16 +30,21 @@ function AvailabilityFields({ helper = false }: { helper?: boolean }) {
 }
 
 export function QuickHelpPost({ connection, posted }: { connection: QuickHelpConnection; posted: () => void }) {
-  const [helpRequestId] = useState(uuid)
+  const [helpRequestId,setHelpRequestId] = useState(uuid)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const data = new FormData(e.currentTarget)
+    const form = e.currentTarget
+    const data = new FormData(form)
     const request: QuickHelpDraft = {
       ...availability(data), title: field(data,'title'), description: field(data,'description'),
       urgency: data.get('urgency') === 'urgent' ? 'urgent' : 'normal',
       durationMins: Number(data.get('duration')) as QuickHelpDraft['durationMins'],
     }
-    if (await connection.dispatch({ type: 'createRequest', helpRequestId, request })) posted()
+    if (await connection.dispatch({ type: 'createRequest', helpRequestId, request })) {
+      form.reset()
+      setHelpRequestId(uuid())
+      posted()
+    }
   }
   return <>
     <h1>Request Quick Help</h1>

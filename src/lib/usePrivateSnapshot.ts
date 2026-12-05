@@ -21,7 +21,7 @@ async function request<Snapshot>(api: SnapshotApi, token: string, change?: { com
   return data as Snapshot
 }
 
-export function usePrivateSnapshot<Snapshot, Change>(api: SnapshotApi, token: string) {
+export function usePrivateSnapshot<Snapshot, Change>(api: SnapshotApi, token: string, enabled = true) {
   const [snapshot,setSnapshot] = useState<Snapshot>()
   const [error,setError] = useState('')
   const [readError,setReadError] = useState('')
@@ -32,6 +32,7 @@ export function usePrivateSnapshot<Snapshot, Change>(api: SnapshotApi, token: st
   const [attempt,setAttempt] = useState(0)
 
   useEffect(() => {
+    if (!enabled) return
     let active = true
     let reading = false
     async function refresh() {
@@ -66,7 +67,7 @@ export function usePrivateSnapshot<Snapshot, Change>(api: SnapshotApi, token: st
       window.removeEventListener('online',update)
       window.removeEventListener('offline',offline)
     }
-  },[api,token,attempt])
+  },[api,token,attempt,enabled])
 
   const retry = useCallback(() => {
     setError('')

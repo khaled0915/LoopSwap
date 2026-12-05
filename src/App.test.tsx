@@ -39,7 +39,7 @@ describe('mobile shell', () => {
     const rafi = cards.find(card => card.textContent?.includes('Rafi'))
     fireEvent.click(rafi!.querySelector('button')!)
     await screen.findByText('This post will immediately close a 3-way Swap Ring!')
-    fireEvent.click(screen.getByRole('button', { name: 'Post intent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Post swap request' }))
     await screen.findByRole('heading', { name: '3-way Swap Ring' })
     app.unmount()
     app = render(<App />)
