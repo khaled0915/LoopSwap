@@ -1,20 +1,12 @@
 import type { PoolClient } from 'pg'
-import { createHash } from 'node:crypto'
 import { findSwapRings } from '../src/lib/cycleEngine.js'
 import { personas, transition, type ChatMessage, type Intent, type ExchangeState, type Member, type Profile, type Ring } from '../src/lib/skillExchange.js'
 import { emptyExchange, type CampusSnapshot } from '../src/lib/campusContract.js'
 import { ApiError, exchangeCommand, object, text } from './exchangeInput.js'
+import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
 
-type Workspace = CampusSnapshot['workspace']
-type Actor = Profile & { workspace: Workspace }
 type MemberRow = Member & { ringId: string }
 type MessageRow = Omit<ChatMessage,'sentAt'> & { ringId: string; sentAt: Date }
-
-async function findActor(db: PoolClient, userId: string) {
-  const { rows } = await db.query<Actor>(`
-    select user_id id, display_name name, workspace_id workspace from loopswap.profiles where user_id=$1`, [userId])
-  return rows[0]
-}
 
 async function loadWorkspace(db: PoolClient, workspace: Workspace): Promise<ExchangeState> {
   const { rows: profiles } = await db.query<Profile>(`
@@ -109,16 +101,7 @@ async function persistChanges(db: PoolClient, workspace: Workspace, before: Exch
 
 export async function writeExchange(db: PoolClient, userId: string, requestId: string, input: unknown) {
   const body = object(input)
-  const fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex')
-  const { rowCount } = await db.query(`
-    insert into loopswap.requests(user_id,request_id,fingerprint) values ($1,$2,$3) on conflict do nothing`,
-  [userId,requestId,fingerprint])
-  if (!rowCount) {
-    const { rows } = await db.query<{ fingerprint: string }>(
-      'select fingerprint from loopswap.requests where user_id=$1 and request_id=$2',[userId,requestId])
-    if (rows[0]?.fingerprint !== fingerprint) throw new ApiError(409,'Request ID was already used.')
-    return
-  }
+  if (!await recordRequest(db,userId,requestId,body)) return
   if (body.type === 'profile') {
     await db.query(`insert into loopswap.profiles(user_id,workspace_id,display_name) values ($1,'campus',$2)
       on conflict(user_id) do nothing`, [userId,text(body.name,'a display name',40,2)])

@@ -1,101 +1,13 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createClient } from '@supabase/supabase-js'
-import { Pool } from 'pg'
-import { ExchangeRuleError } from '../src/lib/skillExchange.js'
-import { ApiError, id, object } from '../server/exchangeInput.js'
+import { createAuthenticatedHandler, type ApiEnv } from '../server/authenticatedApi.js'
 import { readExchange, writeExchange } from '../server/exchangeStore.js'
-import { exchangeDatabaseConfig } from '../server/supabaseTls.js'
 
-type Request = IncomingMessage & { body?: unknown }
-const maxBodyBytes = 8192
-type Env = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY',string>>
-
-async function bodyOf(request: Request) {
-  let raw = request.body
-  if (raw === undefined) {
-    let total = 0
-    const chunks: Buffer[] = []
-    for await (const chunk of request) {
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      total += bytes.length
-      if (total > maxBodyBytes) throw new ApiError(413,'Request is too large.')
-      chunks.push(bytes)
-    }
-    raw = Buffer.concat(chunks).toString('utf8')
-  }
-  if (typeof raw !== 'string') {
-    if (Buffer.byteLength(JSON.stringify(raw)) > maxBodyBytes) throw new ApiError(413,'Request is too large.')
-    return object(raw)
-  }
-  if (Buffer.byteLength(raw) > maxBodyBytes) throw new ApiError(413,'Request is too large.')
-  let parsed: unknown
-  try { parsed = JSON.parse(raw) } catch { throw new ApiError(400,'Invalid JSON.') }
-  return object(parsed)
-}
-
-export function createExchangeHandler(env: () => Env) {
-  let pool: Pool | undefined
-  let authClient: ReturnType<typeof createClient> | undefined
-
-  function connection() {
-    const url = env().LOOPSWAP_DATABASE_URL
-    if (!url) throw new ApiError(503,'The campus skill exchange is unavailable.')
-    pool ??= new Pool({ ...exchangeDatabaseConfig(url), max: 2, connectionTimeoutMillis: 5000 })
-    return pool
-  }
-
-  async function verifiedUser(request: Request) {
-    const token = request.headers.authorization?.match(/^Bearer ([^\s]+)$/i)?.[1]
-    if (!token) throw new ApiError(401,'Sign in to use the skill exchange.')
-    const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = env()
-    if (!url || !key) throw new ApiError(503,'Sign-in is unavailable.')
-    authClient ??= createClient(url,key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: { fetch: (input,init) => fetch(input,{ ...init, signal: AbortSignal.timeout(5000) }) },
-    })
-    const { data, error } = await authClient.auth.getUser(token)
-    if (error && (!error.status || error.status >= 500)) throw new ApiError(503,'Could not reach the sign-in service.')
-    if (error || !data.user) throw new ApiError(401,'Your session expired. Sign in again.')
-    return data.user.id
-  }
-
-  return async function handler(request: Request, response: ServerResponse) {
-    response.setHeader('Cache-Control','private, no-store')
-    response.setHeader('Content-Type','application/json; charset=utf-8')
-    response.setHeader('Vary','Authorization')
-    try {
-      if (request.method !== 'GET' && request.method !== 'POST') {
-        response.setHeader('Allow','GET, POST')
-        throw new ApiError(405,'Unsupported method.')
-      }
-      const actor = await verifiedUser(request)
-      const write = request.method === 'POST' ? await bodyOf(request) : undefined
-      const db = await connection().connect()
-      try {
-        await db.query(write ? 'begin' : 'begin isolation level repeatable read read only')
-        await db.query("set local statement_timeout = '5s'")
-        if (write) await writeExchange(db,actor,id(write.requestId),write.command)
-        const snapshot = await readExchange(db,actor)
-        await db.query('commit')
-        response.end(JSON.stringify(snapshot))
-      } catch (error) {
-        await db.query('rollback').catch(() => {})
-        throw error
-      } finally {
-        db.release()
-      }
-    } catch (error) {
-      if (error instanceof ApiError || error instanceof ExchangeRuleError) {
-        response.statusCode = error instanceof ApiError ? error.status : 409
-        response.end(JSON.stringify({ error: error.message }))
-      } else {
-        console.error('Skill exchange request failed', error instanceof Error ? error.name : 'UnknownError',
-          typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined)
-        response.statusCode = 503
-        response.end(JSON.stringify({ error: 'The skill exchange is unavailable. Please try again.' }))
-      }
-    }
-  }
+export function createExchangeHandler(env: () => ApiEnv) {
+  return createAuthenticatedHandler(env, {
+    name: 'the skill exchange',
+    connectionError: 'The campus skill exchange is unavailable.',
+    read: readExchange,
+    write: writeExchange,
+  })
 }
 
 export default createExchangeHandler(() => process.env)

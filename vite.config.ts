@@ -3,13 +3,17 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { createExchangeHandler } from './api/skill-exchange'
+import { createQuickHelpHandler } from './api/quick-help'
 
 function localExchange(mode: string): Plugin {
   const env = loadEnv(mode,process.cwd(),'')
-  const handler = createExchangeHandler(() => env)
+  const exchange = createExchangeHandler(() => env)
+  const quickHelp = createQuickHelpHandler(() => env)
   const mount = (server: Pick<ViteDevServer,'middlewares'>) => {
     server.middlewares.use((req,res,next) => {
-      if (req.url?.split('?')[0] === '/api/skill-exchange') void handler(req,res)
+      const path = req.url?.split('?')[0]
+      if (path === '/api/skill-exchange') void exchange(req,res)
+      else if (path === '/api/quick-help') void quickHelp(req,res)
       else next()
     })
   }

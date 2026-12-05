@@ -2,7 +2,12 @@ node_modules/
 dist/
 *.tsbuildinfo
 /agents.md
+/AGENTS.md
 /spec.md
+/SPEC.md
+/project_context.md
+/PROJECT_CONTEXT.md
+/knowrelay_codex_pack/
 .env
 .env.*.local
 .env.local

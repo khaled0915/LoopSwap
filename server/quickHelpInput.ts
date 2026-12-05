@@ -1,0 +1,53 @@
+import type { QuickHelpAvailability, QuickHelpCommand } from '../src/lib/quickHelpContract.js'
+import { ApiError, id, object, text } from './exchangeInput.js'
+
+function instant(input: unknown) {
+  const value = text(input, 'an availability time', 40)
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/
+  const date = new Date(value)
+  const calendar = new Date(value.slice(0, 10) + 'T00:00:00Z')
+  if (!iso.test(value) || !Number.isFinite(+date) || !Number.isFinite(+calendar) ||
+      calendar.toISOString().slice(0, 10) !== value.slice(0, 10)) {
+    throw new ApiError(400,'Enter an availability time with a valid date and timezone.')
+  }
+  return date.toISOString()
+}
+
+function availability(input: Record<string, unknown>): QuickHelpAvailability {
+  const { meetingMode } = input
+  if (meetingMode !== 'online' && meetingMode !== 'campus') throw new ApiError(400,'Choose a meeting mode.')
+  const availableFrom = instant(input.availableFrom)
+  const availableUntil = instant(input.availableUntil)
+  if (Date.parse(availableUntil) <= Date.parse(availableFrom)) throw new ApiError(400,'Choose a valid availability window.')
+  return {
+    topic: text(input.topic,'a topic',48).toLowerCase(),
+    courseCode: text(input.courseCode,'a course code',24,0).toUpperCase() || null,
+    meetingMode, availableFrom, availableUntil,
+  }
+}
+
+export function quickHelpCommand(input: unknown): QuickHelpCommand {
+  const body = object(input)
+  const { type } = body
+  if (type === 'createRequest') {
+    const request = object(body.request)
+    const { urgency, durationMins } = request
+    if (urgency !== 'normal' && urgency !== 'urgent') throw new ApiError(400,'Choose an urgency.')
+    if (durationMins !== 10 && durationMins !== 15 && durationMins !== 20) throw new ApiError(400,'Choose a help duration.')
+    const window = availability(request)
+    if (Date.parse(window.availableUntil) - Date.parse(window.availableFrom) < durationMins * 60_000) {
+      throw new ApiError(400,'The availability window must fit the help duration.')
+    }
+    return { type, helpRequestId: id(body.helpRequestId), request: {
+      ...window, urgency, durationMins,
+      title: text(request.title,'a title',80),
+      description: text(request.description,'a description',1500),
+    } }
+  }
+  if (type === 'setAvailability') return { type, availability: availability(object(body.availability)) }
+  if (type === 'claimRequest') return { type, helpRequestId: id(body.helpRequestId) }
+  if (type === 'acceptClaim' || type === 'declineClaim') {
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }
+  }
+  throw new ApiError(400,'Unknown Quick Help action.')
+}

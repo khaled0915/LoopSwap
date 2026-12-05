@@ -107,7 +107,18 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     expect(await send(fixture[3],{ type: 'accept', ringId: ring.id, userId: fixture[0] })).toHaveProperty('status',404)
     expect(await send(fixture[0],{ type: 'simulate', ringId: ring.id })).toHaveProperty('status',403)
     expect(await send(fixture[0],{ type: 'sendMessage', ringId: ring.id, text: 'before lock' })).toHaveProperty('status',409)
-    await Promise.all(fixture.slice(0,3).map(user => snapshot(user,{ type: 'accept',ringId: ring.id })))
+    const accept = { type: 'accept', ringId: ring.id }
+    const partial = await Promise.all([
+      snapshot(fixture[0],accept), snapshot(fixture[0],accept), snapshot(fixture[1],accept),
+    ])
+    expect(partial.every(result => result.market.rings[0].status === 'proposed')).toBe(true)
+    const pending = (await snapshot(fixture[2])).market.rings[0]
+    expect(pending.members.filter(member => member.accepted)).toHaveLength(2)
+    expect(await send(fixture[2],{ type: 'complete',ringId: ring.id })).toHaveProperty('status',409)
+    await Promise.all([snapshot(fixture[2],accept), snapshot(fixture[2],accept)])
+    const locked = (await snapshot(fixture[0])).market.rings[0]
+    expect(locked.status).toBe('locked')
+    expect(locked.members).toHaveLength(3)
     const meetup = { startsAt: new Date(Date.now()+86400000).toISOString(), place: 'Online', link: 'https://example.org/meet' }
     const proposed = await snapshot(fixture[0],{ type: 'proposeMeetup',ringId: ring.id,meetup })
     const first = proposed.market.rings[0].meetup!
@@ -119,6 +130,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     const messageId = uuid()
     await Promise.all([snapshot(fixture[0],message,messageId),snapshot(fixture[0],message,messageId)])
     expect(await send(fixture[3],message)).toHaveProperty('status',404)
+    expect((await snapshot(fixture[3])).market.rings.some(result => result.id === ring.id)).toBe(false)
     await Promise.all(fixture.slice(0,3).map(user => snapshot(user,{ type: 'complete',ringId: ring.id })))
     const closed = (await snapshot(fixture[2])).market.rings[0]
     expect(closed.status).toBe('completed')

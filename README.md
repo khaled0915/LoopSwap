@@ -2,6 +2,8 @@
 
 LoopSwap matches skill offers and requests in rings of two to four students. Sign in to join the shared campus skill exchange, or choose **Try Demo** to open an independent judge demo with four personas. Both modes support posting, matching, accepting roles, meetups, ring chat, and recording completed help.
 
+If your local checkout includes `PROJECT_CONTEXT.md`, `AGENTS.md`, or `SPEC.md`, read those files before developing a feature.
+
 ## Run the full stack locally
 
 Use Node.js 22 and Supabase CLI v3. For the standard local setup, start a Docker-compatible runtime first.
@@ -32,12 +34,18 @@ If you only want the browser demo, run `npm run dev -- --host` and choose **Try 
 
 ## Preview and deployment setup
 
-1. On an isolated Supabase preview project, run `supabase/schema.sql` and `supabase/skill_exchange.sql` in that order. The first upgrades the guest RPCs and removes direct browser grants. The second creates the private `loopswap` schema. Keep that schema outside the exposed Data API schemas.
+1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, and `supabase/quick_help.sql` in that order. The scripts set up the guest RPCs, private Skill Exchange data, and private Quick Help data. Keep the `loopswap` schema outside the exposed Data API schemas.
 2. Enable email/password signup with **Confirm email** off for the showcase. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender and verify delivery to a tester’s inbox before a hosted release.
 3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately.
 4. Set a generated password and LOGIN on the existing `loopswap_api` database role. In Vercel Preview, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public publishable or legacy anon key), and server-only `LOOPSWAP_DATABASE_URL`. Use the transaction-pooler URL with username `loopswap_api.<project-ref>` and TLS. Keep the database URL out of client variables. Use Vite, `npm run build`, and output `dist`.
 5. Smoke-test signup and password recovery, separate-user ring acceptance, chat, and the guest demo on Preview before repeating the setup in Production. Test the installed PWA over HTTPS and confirm it opens in standalone mode.
 
+## Quick Help API
+
+Stage 2 exposes `GET /api/quick-help` and `POST /api/quick-help` for authenticated users with a profile. [The shared contract](src/lib/quickHelpContract.ts) defines the snapshot and commands. Send the Supabase bearer token and a `{ requestId, command }` body for writes. Each write uses a UUID request ID. Reuse it for a retry of the same command.
+
+Set a helper's availability for a topic and meeting mode, then use `createRequest`, `claimRequest`, and `acceptClaim` or `declineClaim`. Supply availability as ISO date-times with an offset or UTC. Same-workspace helpers see open request summaries when their declared topic, mode, and time window match. The requester and the accepted helper can read the description. The UI, recommendations, and session coordination are planned for Stage 3.
+
 ## Verification
 
-Run `npm run test` and `npm run build`. The optional PostgreSQL integration tests use the Vercel handler and the real schema behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and both schemas applied. They exercise separate users, concurrent requests, repeat saves, scheduling, private chat, cancellation, and guest isolation.
+Run `npm run test` and `npm run build`. The optional PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and all three schema scripts applied. Tests cover concurrent posts and acceptance, retry safety, ring coordination and privacy, Quick Help claim races, and workspace isolation.
