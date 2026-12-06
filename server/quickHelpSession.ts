@@ -3,6 +3,7 @@ import { updateMeetup, type Meetup } from '../src/lib/skillExchange.js'
 import type { QuickHelpEvent, QuickHelpSession, QuickHelpSessionCommand } from '../src/lib/quickHelpContract.js'
 import { quickHelpStep } from '../src/lib/quickHelpRules.js'
 import type { Workspace } from './exchangeAccess.js'
+import { awardResolvedHelp } from './contributions.js'
 import { ApiError } from './exchangeInput.js'
 
 type Assignment = {
@@ -126,4 +127,5 @@ export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace
 
   const step = quickHelpStep(command.type,assignment.status,userId === assignment.requesterId)
   await save(step.to,step.event,assignment.meetup)
+  if (step.to === 'resolved') await awardResolvedHelp(db,workspace,assignment.helperId,claimId)
 }

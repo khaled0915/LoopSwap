@@ -4,6 +4,7 @@ import { personas, transition, type ChatMessage, type Intent, type ExchangeState
 import { emptyExchange, type CampusSnapshot } from '../src/lib/campusContract.js'
 import { ApiError, exchangeCommand, object, text } from './exchangeInput.js'
 import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
+import { awardCompletedRings, clearExchangeAwards } from './contributions.js'
 import { readProfileDetails, updateProfile } from './studentProfiles.js'
 
 type MemberRow = Member & { ringId: string }
@@ -134,4 +135,6 @@ export async function writeExchange(db: PoolClient, userId: string, requestId: s
   }
   const next = transition(before,command)
   await persistChanges(db,workspace,before,next,command.type === 'reset')
+  if (command.type === 'reset') await clearExchangeAwards(db,workspace)
+  await awardCompletedRings(db,workspace,before,next)
 }

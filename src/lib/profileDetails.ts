@@ -10,6 +10,7 @@ export type ProfileDetails = {
   helpTopics: string[]
   availability: string
   meetingPreference: 'either' | 'campus' | 'online'
+  showOnLeaderboard: boolean
 }
 
 export type ProfileUpdate = { type: 'updateProfile'; name: string; details: ProfileDetails }
@@ -17,7 +18,7 @@ export type StudentProfile = Profile & { details?: ProfileDetails }
 
 export const emptyProfileDetails: ProfileDetails = {
   studentId: '', department: '', batch: '', teachSkills: [], learnSkills: [], courses: [], helpTopics: [],
-  availability: '', meetingPreference: 'either',
+  availability: '', meetingPreference: 'either', showOnLeaderboard: true,
 }
 
 export function initials(name: string) {

@@ -15,7 +15,7 @@ npx supabase status --env | node scripts/setup-local.mjs
 npm run dev:local
 ```
 
-Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the six base schema scripts, creates or reuses the restricted API database login, and provisions four Supabase Auth users. It then installs the AIUB student sign-up restriction from `supabase/student_signup.sql` and assigns the four users to a shared showcase sandbox. Rerunning the script is safe. The generated configuration lives in ignored `.env.localstack.local`. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
+Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the base schema scripts, including `supabase/contribution_events.sql`, creates or reuses the restricted API database login, and provisions four Supabase Auth users. It then installs the AIUB student sign-up restriction from `supabase/student_signup.sql` and assigns the four users to a shared showcase sandbox. Rerunning the script is safe. The generated configuration lives in ignored `.env.localstack.local`. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
 
 If port 5173 is already in use, run `npm run dev:local -- --port 5178` and open [port 5178](http://127.0.0.1:5178/). The local Auth settings allow password recovery on both ports.
 
@@ -49,7 +49,7 @@ Loading a swap scenario replaces the demo’s swap requests and rings. Guest Qui
 
 ## Preview and deployment setup
 
-1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, `supabase/quick_help.sql`, `supabase/quick_help_sessions.sql`, `supabase/quick_help_relay.sql`, and the reviewed `supabase/student_profiles.sql` in that order. Keep the `loopswap` schema outside the exposed Data API schemas.
+1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, `supabase/quick_help.sql`, `supabase/quick_help_sessions.sql`, `supabase/quick_help_relay.sql`, the reviewed `supabase/student_profiles.sql`, and `supabase/contribution_events.sql` in that order. Keep the `loopswap` schema outside the exposed Data API schemas.
 2. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender, copy `supabase/templates/confirmation.html` to the **Confirm signup** email template, and enable **Confirm email** in preview. Verify that the sign-up code and password-reset email reach a real inbox.
 3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords and confirm their emails as test accounts, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately. After a reviewed rollout, apply the optional seventh script, `supabase/student_signup.sql`, to restrict new sign-ups to @student.aiub.edu addresses. Existing accounts keep their access. Once the restriction is installed, the dashboard can no longer create the four showcase addresses. Recreate one through the Auth admin API with `email_confirm: true` and app metadata `loopswap_showcase: true`.
 4. Set a generated password and LOGIN on the existing `loopswap_api` database role. In Vercel Preview, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public publishable or legacy anon key), and server-only `LOOPSWAP_DATABASE_URL`. Use the transaction-pooler URL with username `loopswap_api.<project-ref>` and TLS. Keep the database URL out of client variables. Use Vite, `npm run build`, and output `dist`.
@@ -74,7 +74,7 @@ On **Create** and **Explore**, choose **Skill Exchange** to trade skills through
 
 ## Verification
 
-Run `npm run test` and `npm run build`. The PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`. Prepare it with this fixture, apply the six base schema scripts, and give `loopswap_api` a LOGIN password:
+Run `npm run test` and `npm run build`. The PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`. Prepare it with this fixture, apply the base schema scripts through `supabase/contribution_events.sql`, and give `loopswap_api` a LOGIN password:
 
 ```sql
 create role anon nologin;

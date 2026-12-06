@@ -5,7 +5,7 @@ export const exchangeSections = ['posts','invitations','rings','history'] as con
 export const helpSections = ['requests','helping','sessions','history'] as const
 export type ExchangeSection = typeof exchangeSections[number]
 export type HelpSection = typeof helpSections[number]
-export type Route = { page: 'home' | 'profile' | 'engine' | 'attention' } |
+export type Route = { page: 'home' | 'profile' | 'engine' | 'attention' | 'leaderboard' } |
   { page: 'create' | 'explore'; service?: Service; item?: string } |
   { page: 'activity'; service: Service; section: ExchangeSection | HelpSection; item?: string }
 
@@ -28,7 +28,7 @@ export function parseRoute(hash: string): Route {
       : exchangeSections.find(value => value === section) ?? 'rings'
     return { page, service, section: selected, item }
   }
-  if (page === 'profile' || page === 'engine' || page === 'attention') return { page }
+  if (page === 'profile' || page === 'engine' || page === 'attention' || page === 'leaderboard') return { page }
   return { page: 'home' }
 }
 

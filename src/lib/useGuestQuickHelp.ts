@@ -10,7 +10,7 @@ function readSaved(): DemoQuickHelpState | null {
   return stored ? JSON.parse(stored) as DemoQuickHelpState : null
 }
 
-export function useGuestQuickHelp(actor: DemoPersona): QuickHelpConnection & { reset: () => Promise<boolean> } {
+export function useGuestQuickHelp(actor: DemoPersona): QuickHelpConnection & { reset: () => Promise<boolean>; demoState: DemoQuickHelpState } {
   const [state,setState] = useState(seedQuickHelp)
   const [ready,setReady] = useState(false)
   const [error,setError] = useState('')
@@ -62,7 +62,7 @@ export function useGuestQuickHelp(actor: DemoPersona): QuickHelpConnection & { r
     }
   }
 
-  return { snapshot: ready ? readDemoQuickHelp(state,actor) : undefined, ready, busy, writable: ready && !busy && !readError,
+  return { snapshot: ready ? readDemoQuickHelp(state,actor) : undefined, demoState: state, ready, busy, writable: ready && !busy && !readError,
     error, readError, retry, dismiss: () => setError(''), reset: () => write(() => seedQuickHelp(),true),
     dispatch: (command: QuickHelpCommand) => write(current => changeDemoQuickHelp(current,actor,command)) }
 }

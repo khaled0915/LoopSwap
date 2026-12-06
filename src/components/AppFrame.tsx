@@ -23,7 +23,7 @@ export function AppFrame({ children, identity, connection, page, attention = 0 }
   const online = useSyncExternalStore(subscribe,() => navigator.onLine)
   const dbStatus = connection && (connection.source === 'Local demo' ? 'Local Fallback' : connection.readError ? 'Disconnected'
     : connection.ready ? 'Live DB' : 'Checking DB')
-  const selected = page === 'engine' ? 'profile' : page === 'attention' ? 'activity' : page
+  const selected = page === 'engine' ? 'profile' : page === 'attention' ? 'activity' : page === 'leaderboard' ? undefined : page
   return <div className="app max-w-[414px] mx-auto min-h-[100dvh] overflow-x-hidden">
     <header><div className="brand">
       <span className="mark"><Repeat2 size={21} aria-hidden="true" /></span>

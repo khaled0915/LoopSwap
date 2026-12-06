@@ -47,6 +47,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     }
     await db.query(await readFile('supabase/showcase.sql','utf8'))
     await db.query(await readFile('supabase/showcase.sql','utf8'))
+    await db.query(await readFile('supabase/contribution_events.sql','utf8'))
     await new Promise<void>(resolve => server.listen(0,'127.0.0.1',resolve))
     const address = server.address()
     if (!address || typeof address === 'string') throw Error('Test server did not open.')
@@ -134,6 +135,9 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     expect((await snapshot(fixture[3])).market.rings.some(result => result.id === ring.id)).toBe(false)
     await Promise.all(fixture.slice(0,3).map(user => snapshot(user,{ type: 'complete',ringId: ring.id })))
     const closed = (await snapshot(fixture[2])).market.rings[0]
+    const awards = await db.query<{ points: number }>('select points from loopswap.contribution_events where source_id=$1', [ring.id])
+    expect(awards.rows).toHaveLength(3)
+    expect(awards.rows.every(row => row.points === 10)).toBe(true)
     expect(closed.status).toBe('completed')
     expect(closed.meetup?.confirmedUserIds).toHaveLength(3)
     expect(closed.messages).toEqual([expect.objectContaining({ text: message.text,userId: fixture[0] })])
@@ -187,6 +191,39 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
     expect(pastRing?.messages?.[0].text).toBe('I can still meet.')
     expect((await send(fixture[1],{ type:'sendMessage',ringId:quadrilateral.id,text:'Too late' })).status).toBe(409)
     expect(cancelled.market.intents.filter(i => quadrilateral.members.some(m => m.intentId === i.id) && i.status === 'open')).toHaveLength(3)
+    expect((await db.query('select count(*)::int as awards from loopswap.contribution_events where source_id=$1', [quadrilateral.id])).rows[0].awards).toBe(0)
+  })
+
+  it('awards ten points to every member of a completed direct swap and a completed four-person ring', async () => {
+    const people = Array.from({ length: 4 }, uuid)
+    for (const id of people) {
+      await db.query('insert into auth.users(id,email) values ($1,$2)', [id, id + '@campus.example'])
+      ids.push(id)
+    }
+    await Promise.all(people.map((user, index) => snapshot(user, { type: 'profile', name: 'Award ' + index })))
+    const skill = (name: string) => name + '-award-' + people[0].slice(0, 8)
+    await snapshot(people[0], { type: 'post', post: { ...defaultDraft, id: uuid(), offerSkill: skill('left'), needSkill: skill('right') } })
+    const pair = (await snapshot(people[1], { type: 'post', post: { ...defaultDraft, id: uuid(), offerSkill: skill('right'), needSkill: skill('left') } }))
+      .market.rings.find(ring => ring.status === 'proposed' && ring.members.length === 2)!
+    await snapshot(people[0], { type: 'accept', ringId: pair.id })
+    await snapshot(people[1], { type: 'accept', ringId: pair.id })
+    await snapshot(people[0], { type: 'complete', ringId: pair.id })
+    expect((await db.query('select count(*)::int as awards from loopswap.contribution_events where source_id=$1', [pair.id])).rows[0].awards).toBe(0)
+    const done = uuid()
+    await snapshot(people[1], { type: 'complete', ringId: pair.id }, done)
+    await snapshot(people[1], { type: 'complete', ringId: pair.id }, done)
+    const pairAwards = await db.query<{ points: number }>('select points from loopswap.contribution_events where source_id=$1', [pair.id])
+    expect(pairAwards.rows.map(row => row.points)).toEqual([10, 10])
+    const members = people
+    const offers = ['north', 'east', 'south', 'west']
+    for (const [index, user] of members.entries()) {
+      await snapshot(user, { type: 'post', post: { ...defaultDraft, id: uuid(), offerSkill: skill(offers[index]), needSkill: skill(offers[(index + 1) % 4]) } })
+    }
+    const quad = (await snapshot(people[3])).market.rings.find(ring => ring.members.length === 4 && ring.status === 'proposed')!
+    for (const user of members) await snapshot(user, { type: 'accept', ringId: quad.id })
+    for (const user of members) await snapshot(user, { type: 'complete', ringId: quad.id })
+    const quadAwards = await db.query<{ points: number }>('select points from loopswap.contribution_events where source_id=$1', [quad.id])
+    expect(quadAwards.rows.map(row => row.points)).toEqual([10, 10, 10, 10])
   })
 
   it('updates only the signed-in profile and keeps profile details private', async () => {
@@ -219,7 +256,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('skill exchange API with PostgreSQL', 
         expect(rows[0].allowed).toBe(false)
       }
       const initial = seed()
-      let market = transition(initial,{ type:'post',post:makePost(initial.profiles[0],defaultDraft,uuid()) })
+      let market = transition(initial,{ type:'post',post:makePost(initial.profiles[0],{ ...defaultDraft, offerSkill:'Docker', needSkill:'Figma' },uuid()) })
       const ringId = market.rings[0].id
       const userId = initial.profiles[0].id
       market = transition(market,{ type:'simulate',ringId,userId })

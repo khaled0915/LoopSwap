@@ -103,6 +103,12 @@ details pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f4f
 .quick-help-card .action { background: #28543f; }
 .home-section { margin-top: 23px; }
 .create-steps { margin: 8px 0 0; padding-left: 1.2rem; }
+.checkline { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.checkline input { width: auto; min-height: 0; }
+.rank-list, .podium { list-style: none; margin: 0; padding: 0; }
+.rank-list li, .podium li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid #deded5; }
+.rank-no { width: 1.8rem; font-weight: 750; }
+.podium li:first-child { background: #f6f1fb; border-radius: 12px; padding: 0 8px; }
 .create-steps li { margin: 8px 0; }
 .home-section > h2 { margin-bottom: 8px; }
 .dashboard-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }

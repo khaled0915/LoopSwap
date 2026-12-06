@@ -7,6 +7,7 @@ import { activityCounts, ongoingActivity, personalHelp, personalRings } from '..
 import { recommendedSwaps } from '../lib/swapOpportunities'
 import type { Demo } from '../lib/useDemoExchange'
 import { useDeviceDraft } from '../lib/useDeviceDraft'
+import type { DemoQuickHelpState } from '../lib/demoQuickHelp'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { Activity } from './Activity'
 import { AppFrame } from './AppFrame'
@@ -14,6 +15,7 @@ import { CreateGuide } from './CreateGuide'
 import { DemoFeedback, LoadingScreen } from './DemoFeedback'
 import { Engine } from './Engine'
 import { Explore } from './Explore'
+import { Leaderboard } from './Leaderboard'
 import { ActivityLinks, Home } from './Home'
 import { Post } from './Post'
 import { QuickHelpExplore, QuickHelpFeedback } from './QuickHelpExplore'
@@ -23,10 +25,10 @@ import { RequestModePicker } from './RequestModePicker'
 import { StudentProfile } from './StudentProfile'
 
 const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
-  engine: 'Engine & Demo', attention: 'Needs attention' } as const
+  engine: 'Engine & Demo', attention: 'Needs attention', leaderboard: 'Leaderboard' } as const
 
 export function Workspace({ demo, profile, identity, help, helpActor, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
-  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection; helpActor: string; modeActions?: ReactNode;
+  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; modeActions?: ReactNode;
   profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; studentVerified?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
 }) {
   const { route,hash } = useRoute()
@@ -91,7 +93,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
       <div className="mode-bar"><span>{demo.guest ? 'Judge demo' : demo.canRunDemo ? 'Showcase sandbox' : 'Campus Skill Exchange'}</span>{modeActions}</div>
       {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}
       {showHelpFeedback && <QuickHelpFeedback connection={help} />}
-      {page !== 'home' && page !== 'engine' && <h1>{labels[page]}</h1>}
+      {page !== 'home' && page !== 'engine' && page !== 'leaderboard' && <h1>{labels[page]}</h1>}
       {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} choose={mode => {
         location.hash = page === 'create' ? createLink(mode) : exploreLink(mode)
       }} />}
@@ -131,6 +133,10 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
       </>}
       {page === 'activity' && <Activity route={route} demo={demo} profile={profile} help={help} rings={rings}
         requests={personal} helpActor={helpActor} />}
+      {page === 'leaderboard' && <Leaderboard guest={demo.guest} viewerId={profile.id} exchange={demo.exchange}
+        requests={help.snapshot?.requests ?? []} demoHelp={demo.guest && help.demoState ? help.demoState.requests.flatMap(request =>
+          request.session?.status === 'resolved' && request.claim?.status === 'accepted'
+            ? [{ helperName: request.claim.helperName, claimId: request.claim.id }] : []) : []} />}
       {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} studentVerified={studentVerified}
         counts={counts} helpReady={help.ready} availability={help.snapshot?.availability ?? []} save={saveProfile}
         writable={demo.writable} actions={profileActions} />}

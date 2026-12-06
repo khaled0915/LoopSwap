@@ -33,6 +33,7 @@ export async function updateProfile(db: PoolClient, actor: Profile & { workspace
     availability: text(input.availability,'your availability',120,0),
     teachSkills: list('teachSkills',48), learnSkills: list('learnSkills',48),
     courses: list('courses',24,true), helpTopics: list('helpTopics',48), meetingPreference,
+    showOnLeaderboard: input.showOnLeaderboard !== false,
   }
   await db.query('update loopswap.profiles set display_name=$3 where workspace_id=$1 and user_id=$2',
     [actor.workspace,actor.id,name])

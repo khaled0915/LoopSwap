@@ -11,7 +11,7 @@ export type ApiEnv = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL
 type Operations = {
   name: string
   connectionError: string
-  read: (db: PoolClient, userId: string) => Promise<unknown>
+  read: (db: PoolClient, userId: string, request?: Request) => Promise<unknown>
   write: (db: PoolClient, userId: string, requestId: string, command: unknown) => Promise<void>
 }
 
@@ -80,7 +80,7 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
         await db.query(write ? 'begin' : 'begin isolation level repeatable read read only')
         await db.query("set local statement_timeout = '5s'")
         if (write) await operations.write(db,actor,id(write.requestId),write.command)
-        const snapshot = await operations.read(db,actor)
+        const snapshot = await operations.read(db,actor,request)
         await db.query('commit')
         response.end(JSON.stringify(snapshot))
       } catch (error) {

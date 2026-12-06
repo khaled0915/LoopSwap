@@ -61,6 +61,7 @@ export function Home({ name, counts, activities, swaps, help, exchangeReady, exc
       <a className="secondary" href={createLink('quick-help')}>Request Quick Help</a>
       <a className="secondary" href={activityLink('exchange','rings')}>View active rings</a>
       <a className="secondary" href="#activity">My Activity</a>
+      <a className="secondary" href="#leaderboard">Leaderboard</a>
     </div></section>
   </>
 }

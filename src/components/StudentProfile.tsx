@@ -50,7 +50,9 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
       <dt>Completed exchanges</dt><dd>{counts.swaps}</dd>
       <dt>Help provided</dt><dd>{helpReady ? counts.provided : '—'}</dd>
       <dt>Help received</dt><dd>{helpReady ? counts.received : '—'}</dd>
-    </dl></section>
+      <dt>Leaderboard</dt><dd>{details.showOnLeaderboard === false ? 'Hidden' : 'Visible'}</dd>
+    </dl>
+    <a className="secondary panel-link" href="#leaderboard">View leaderboard</a></section>
     <section className="surface"><h2>Settings</h2>
       <a className="secondary panel-link" href="#engine">{guest || showcase ? 'Demo Tools' : 'Matching inspector'}</a>
       {actions}
@@ -72,6 +74,7 @@ function ProfileForm({ profile, save, writable, fixedName, close }: {
       studentId: field('studentId'), department: field('department'), batch: field('batch'), availability: field('availability'),
       teachSkills: tags('teachSkills'), learnSkills: tags('learnSkills'), courses: tags('courses'), helpTopics: tags('helpTopics'),
       meetingPreference: meeting === 'campus' || meeting === 'online' ? meeting : 'either',
+      showOnLeaderboard: data.get('showOnLeaderboard') === 'on',
     } })) close()
   }}>
     <label>Display name<input name="name" required minLength={2} maxLength={40} readOnly={fixedName} defaultValue={profile.name} /></label>
@@ -83,6 +86,8 @@ function ProfileForm({ profile, save, writable, fixedName, close }: {
     <p className="meta">Separate skills, courses, and subjects with commas. Use up to 12 entries in each list.</p>
     {listFields.map(([key,label]) => <label key={key}>{label}<input name={key} maxLength={600} defaultValue={details[key].join(', ')} /></label>)}
     <label>Availability preference<input name="availability" maxLength={120} defaultValue={details.availability} /></label>
+    <label className="checkline"><input name="showOnLeaderboard" type="checkbox" defaultChecked={details.showOnLeaderboard !== false} />
+      Show my name on the leaderboard</label>
     <label>Meeting preference<select name="meetingPreference" defaultValue={details.meetingPreference}>
       {Object.entries(preferences).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>

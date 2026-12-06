@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
 import { Pool } from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createQuickHelpHandler } from '../api/quick-help'
@@ -37,6 +38,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
       }
       return Response.json({ id: token, aud: 'authenticated', user_metadata: {} })
     })
+    await db.query(await readFile('supabase/contribution_events.sql','utf8'))
     for (const [index, userId] of profiles.entries()) {
       await db.query('insert into auth.users(id,email) values ($1,$2)', [userId,userId + '@campus.example'])
       await db.query('insert into loopswap.profiles(user_id,workspace_id,display_name) values ($1,$2,$3)',
@@ -219,6 +221,9 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(reopened.session?.status).toBe('in_progress')
     await snapshot(send(firstHelper,{ ...target, type:'markHelpProvided' }))
     await snapshot(send(requester,{ ...target, type:'confirmResolved' }))
+    const helpAwards = await db!.query<{ user_id: string; points: number }>(
+      'select user_id, points from loopswap.contribution_events where source_id=$1', [target.claimId])
+    expect(helpAwards.rows).toEqual([{ user_id: firstHelper, points: 10 }])
     const resolved = get(await snapshot(send(firstHelper)))
     expect(resolved.status).toBe('resolved')
     expect(resolved.session?.status).toBe('resolved')
@@ -250,6 +255,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     await snapshot(send(firstHelper,{ ...firstTarget,type:'sendMessage',text:firstText }))
     const relayKey = uuid()
     await Promise.all([snapshot(send(firstHelper,relay,relayKey)),snapshot(send(firstHelper,relay,relayKey))])
+    expect((await db!.query('select count(*)::int as awards from loopswap.contribution_events where source_id=$1', [first.id])).rows[0].awards).toBe(0)
     const open = get(await snapshot(send(requester)))
     expect(open).toMatchObject({status:'open',relayed:true,claim:null,session:null,handoffNote:relay.note})
     expect(open.recommendations).toEqual([])
