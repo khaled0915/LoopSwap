@@ -102,6 +102,8 @@ details pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f4f
 .service-actions a { display: flex; justify-content: center; align-items: center; text-align: center; min-height: 44px; padding: 7px 5px; font-size: 12px; }
 .quick-help-card .action { background: #28543f; }
 .home-section { margin-top: 23px; }
+.create-steps { margin: 8px 0 0; padding-left: 1.2rem; }
+.create-steps li { margin: 8px 0; }
 .home-section > h2 { margin-bottom: 8px; }
 .dashboard-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 .dashboard-stats a { padding: 9px 7px; min-height: 68px; border: 1px solid #deded5; border-radius: 13px; background: white; }

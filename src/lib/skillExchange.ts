@@ -1,7 +1,14 @@
 import { availableIntents, findSwapRings, type SwapIntent } from './cycleEngine.js'
 
 export const personas = ['Khaled', 'Rafi', 'Nusrat', 'Tanvir'] as const
-export const skills = ['Docker', 'Figma', 'Algorithms', 'React', 'SQL', 'Assembly', 'LaTeX']
+// Titles from the AIUB BSc CSE curriculum and undergraduate catalog:
+// https://www.aiub.edu/faculties/fst/programs/under-graduate/bachelor-of-science-in-computer-science--engineering
+// https://www.aiub.edu/faculties/fst/ug-course-catalog
+// OOP 1 is the campus name for CSC 1205 Object Oriented Programming 1.
+export const exampleCourses = ['OOP 1', 'Introduction to Database', 'Data Structure', 'Algorithms', 'Operating System', 'Web Technologies']
+export const suggestedSkills = ['Python', 'C++', 'SQL', 'Java']
+const demoSkills = ['Docker', 'Figma', 'React', 'Assembly', 'LaTeX']
+export const skills = [...exampleCourses, ...suggestedSkills, ...demoSkills]
 export const spots = ['Annex 3', 'Library 4F', 'D-Building', 'Online']
 export const kinds = ['Micro-Help', 'Project Partner'] as const
 
@@ -36,7 +43,7 @@ export function uuid() {
   const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
-export const defaultDraft: Draft = { offerSkill: 'Docker', needSkill: 'Figma', courseCode: '', durationMins: 30,
+export const defaultDraft: Draft = { offerSkill: '', needSkill: '', courseCode: '', durationMins: 30,
   slot: 'Online Evening', campusSpot: 'Online', kind: 'Micro-Help' }
 
 export function makePost(profile: Profile, draft: Draft, id: string): Intent {
@@ -58,7 +65,9 @@ export function seed(profiles = personas.map(name => ({ id: uuid(), name: String
   ]
   const exchange: ExchangeState = { profiles, intents, rings: [] }
   if (scenario === 'stuck') return exchange
-  const draft = scenario === 'direct' ? { ...defaultDraft, offerSkill: 'Python', needSkill: 'SQL' } : defaultDraft
+  const draft = scenario === 'direct'
+    ? { ...defaultDraft, offerSkill: 'Python', needSkill: 'SQL' }
+    : { ...defaultDraft, offerSkill: 'Docker', needSkill: 'Figma' }
   return reserveMatches(exchange,[...intents,makePost(khaled,draft,batch + '0')])
 }
 

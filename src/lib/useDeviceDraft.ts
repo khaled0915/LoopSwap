@@ -4,13 +4,21 @@ import { uuid } from './skillExchange'
 type SavedDraft<T> = { version: 1; id: string; requestId: string; value: T; edited: boolean; attempted: boolean }
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
-export function useDeviceDraft<T extends object>(scope: string, kind: string, defaultValue: T) {
+export function useDeviceDraft<T extends object>(scope: string, kind: string, defaultValue: T, prepare?: (saved: T) => T) {
   const key = `loopswap.draft.${scope}.${kind}`
   const fresh = (): SavedDraft<T> => ({ version: 1, id: uuid(), requestId: uuid(), value: defaultValue, edited: false, attempted: false })
   const [draft,setDraft] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as SavedDraft<T> | null
-      if (saved?.version === 1 && uuidPattern.test(saved.id) && uuidPattern.test(saved.requestId) && saved.value) return saved
+      if (saved?.version === 1 && uuidPattern.test(saved.id) && uuidPattern.test(saved.requestId) && saved.value) {
+        const value = prepare ? prepare(saved.value) : saved.value
+        if (value !== saved.value) {
+          const next = { ...saved, value }
+          localStorage.setItem(key, JSON.stringify(next))
+          return next
+        }
+        return saved
+      }
     } catch { /* Fall back to this tab when browser storage is unavailable. */ }
     return fresh()
   })

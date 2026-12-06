@@ -26,6 +26,7 @@ it('preserves the draft through an uncertain cloud write and reopens the exchang
   await act(async () => finishRead(snapshot))
   expect(screen.getByText('Live DB')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Offered skill'), { target: { value: 'Testing' } })
+  fireEvent.change(screen.getByLabelText('Requested skill'), { target: { value: 'Reviewing' } })
   fireEvent.click(screen.getByRole('button', { name: 'Post swap request' }))
   await screen.findByRole('button', { name: 'Reconnect to Supabase' })
   expect(screen.getByText('Local Fallback')).toBeTruthy()

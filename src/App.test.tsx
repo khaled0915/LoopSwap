@@ -31,6 +31,7 @@ describe('unified mobile shell', () => {
     for (const [name,heading] of [['Explore','Explore'],['Create','Create'],['Activity','Activity'],['Profile','Profile'],['Home',/Khaled/]] as const) {
       tab(name)
       await screen.findByRole('heading',{ name:heading,level:1 })
+      if (name === 'Create') expect(screen.getByRole('heading',{ name:'Choose how you want to learn' })).toBeTruthy()
       expect(within(screen.getByRole('navigation')).getByRole('link',{ name }).getAttribute('aria-current')).toBe('page')
     }
   })
@@ -40,6 +41,7 @@ describe('unified mobile shell', () => {
     tab('Explore')
     fireEvent.click(await screen.findByRole('button',{ name:'Project Partner' }))
     expect(screen.getAllByRole('article')).toHaveLength(1)
+    fireEvent.change(screen.getByLabelText('I can offer'),{ target:{ value:'Docker' } })
     fireEvent.click(screen.getByRole('button',{ name:'Closes a Ring' }))
     const rafi = screen.getAllByRole('article').find(card => card.textContent?.includes('Rafi'))
     fireEvent.click(within(rafi!).getByRole('button',{ name:'Close This Loop' }))

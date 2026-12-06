@@ -10,6 +10,7 @@ import { useDeviceDraft } from '../lib/useDeviceDraft'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { Activity } from './Activity'
 import { AppFrame } from './AppFrame'
+import { CreateGuide } from './CreateGuide'
 import { DemoFeedback, LoadingScreen } from './DemoFeedback'
 import { Engine } from './Engine'
 import { Explore } from './Explore'
@@ -30,7 +31,8 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
 }) {
   const { route,hash } = useRoute()
   const scope = demo.guest ? 'guest.' + helpActor : (demo.canRunDemo ? 'showcase.' : 'campus.') + profile.id
-  const swap = useDeviceDraft(scope,'exchange',defaultDraft)
+  const swap = useDeviceDraft(scope,'exchange',defaultDraft,saved =>
+    saved.offerSkill === 'Docker' && saved.needSkill === 'Figma' ? { ...saved, offerSkill: '', needSkill: '' } : saved)
   const quick = useDeviceDraft(scope,'quick-help',defaultHelpDraft)
   const [pendingPrefill,setPendingPrefill] = useState<Draft>()
   const active = useRef(false)
@@ -116,6 +118,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
         {!help.ready && !help.readError && <LoadingScreen label="Quick Help discovery" />}
         {help.ready && <QuickHelpExplore key={item ?? 'browse'} connection={help} courses={details.courses} item={item} guest={demo.guest} />}
       </>}
+      {page === 'create' && !service && <CreateGuide />}
       {page === 'create' && service === 'exchange' && <>
         {!swap.persistent && <p className="notice" role="status">Browser storage is unavailable. Keep this tab open to retain your draft.</p>}
         <Post demo={demo} profile={profile} id={swap.id} draft={swap.value} submit={submitSwap}

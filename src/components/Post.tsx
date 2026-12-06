@@ -1,5 +1,5 @@
 import { previewRing } from '../lib/cycleEngine'
-import { kinds, makePost, skills, spots, swapKindLabel, type Draft, type Profile } from '../lib/skillExchange'
+import { exampleCourses, kinds, makePost, spots, suggestedSkills, swapKindLabel, type Draft, type Profile } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 
 interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Draft) => void; id: string;
@@ -18,17 +18,19 @@ export function Post({ demo, profile, draft, update, id, submit, discard }: Prop
     }}>
       {(['offerSkill','needSkill'] as const).map(field => <fieldset key={field}>
         <legend>{field === 'offerSkill' ? 'I Can Help With' : 'I Need Help With'}</legend>
-        <div className="chips">{skills.map(s => <button key={s} type="button" aria-pressed={draft[field].toLowerCase() === s.toLowerCase()}
-          onClick={() => set(field, s)}>{s}</button>)}</div>
+        <p className="meta">Example courses / suggested skills</p>
+        <SkillChoices label="Example courses" options={exampleCourses} selected={draft[field]} choose={value => set(field, value)} />
+        <SkillChoices label="Suggested skills" options={suggestedSkills} selected={draft[field]} choose={value => set(field, value)} />
         <input aria-label={field === 'offerSkill' ? 'Offered skill' : 'Requested skill'} value={draft[field]} required maxLength={48}
-          placeholder="Or type a skill" onChange={e => set(field, e.target.value)} />
+          placeholder={field === 'offerSkill' ? 'Write a course or skill you can teach' : 'Write a course or skill you want to learn'}
+          onChange={e => set(field, e.target.value)} />
       </fieldset>)}
       <div className="form-grid">
         <label>Duration<select value={draft.durationMins} onChange={e => set('durationMins', Number(e.target.value) as Draft['durationMins'])}>
           {[20,30,45].map(n => <option key={n} value={n}>{n} minutes</option>)}</select></label>
         <label>Campus spot<select value={draft.campusSpot} onChange={e => set('campusSpot', e.target.value)}>
           {spots.map(s => <option key={s}>{s}</option>)}</select></label>
-        <label>Course (optional)<input maxLength={24} value={draft.courseCode ?? ''} placeholder="CSE305" onChange={e => set('courseCode', e.target.value)} /></label>
+        <label>Course (optional)<input maxLength={24} value={draft.courseCode ?? ''} placeholder="CSC 2108" onChange={e => set('courseCode', e.target.value)} /></label>
         <label>Swap type<select value={draft.kind} onChange={e => set('kind', e.target.value as Draft['kind'])}>
           {kinds.map(kind => <option key={kind} value={kind}>{swapKindLabel(kind)}</option>)}
         </select></label>
@@ -41,5 +43,15 @@ export function Post({ demo, profile, draft, update, id, submit, discard }: Prop
       <button className="action" disabled={!valid || !demo.writable}>Post swap request</button>
       {discard && <button className="secondary" type="button" disabled={demo.busy} onClick={discard}>Discard swap draft</button>}
     </form>
+  </>
+}
+
+function SkillChoices({ label, options, selected, choose }: {
+  label: string; options: readonly string[]; selected: string; choose: (value: string) => void
+}) {
+  return <>
+    <p className="meta">{label}</p>
+    <div className="chips" role="group" aria-label={label}>{options.map(option => <button key={option} type="button"
+      aria-pressed={selected.toLowerCase() === option.toLowerCase()} onClick={() => choose(option)}>{option}</button>)}</div>
   </>
 }
