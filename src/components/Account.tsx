@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { isStudentEmail, normalizeEmail } from '../lib/studentEmail'
 import { accountClient } from '../lib/supabase'
 
 type View = 'signin' | 'signup' | 'forgot' | 'confirm'
 
-export function Account({ demo }: { demo: () => void }) {
+export function Account({ demo, practice }: { demo: () => void; practice: () => void }) {
   const [view, setView] = useState<View>('signin')
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
@@ -37,16 +38,17 @@ export function Account({ demo }: { demo: () => void }) {
             if (error) throw error
             setNotice('If an account exists, check your email for a password reset link.')
           } else if (view === 'signup') {
+            if (!isStudentEmail(email)) throw new Error('Use your @student.aiub.edu Outlook email to create an account.')
             const { data, error } = await accountClient.auth.signUp({
-              email: email.trim(), password, options: { data: { display_name: name.trim() } },
+              email: normalizeEmail(email), password, options: { data: { display_name: name.trim() } },
             })
             if (error) throw error
             if (!data.session) {
               show('confirm')
-              setNotice('Check your inbox for the sign-up code.')
+              setNotice('Open your student Outlook inbox and enter the one-time code here.')
             }
           } else if (view === 'confirm') {
-            const { error } = await accountClient.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
+            const { error } = await accountClient.auth.verifyOtp({ email: normalizeEmail(email), token: code.trim(), type: 'email' })
             if (error) throw error
           } else {
             const { error } = await accountClient.auth.signInWithPassword({ email: email.trim(), password })
@@ -58,7 +60,8 @@ export function Account({ demo }: { demo: () => void }) {
       }}>
       {view === 'signup' && <label>Display name<input value={name} minLength={2} maxLength={40} required
         autoComplete="nickname" onChange={e=>setName(e.target.value)} /></label>}
-      <label>Email<input type="email" value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
+      <label>{view === 'signup' ? 'AIUB student email' : 'Email'}<input type="email"
+        placeholder={view === 'signup' ? '25-12345-1@student.aiub.edu' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
       {(view === 'signin' || view === 'signup') && <label>Password<input type="password" value={password} required minLength={view === 'signup' ? 8 : undefined}
         autoComplete={view === 'signup' ? 'new-password' : 'current-password'} onChange={e=>setPassword(e.target.value)} /></label>}
       {view === 'confirm' && <label>Sign-up code<input inputMode="numeric" autoComplete="one-time-code" required
@@ -75,7 +78,7 @@ export function Account({ demo }: { demo: () => void }) {
           if (!accountClient || busy) return
           setBusy(true); setIssue(''); setNotice('')
           try {
-            const { error } = await accountClient.auth.resend({ type: 'signup', email: email.trim() })
+            const { error } = await accountClient.auth.resend({ type: 'signup', email: normalizeEmail(email) })
             if (error) throw error
             setNotice('If confirmation is pending, a new code was sent.')
           } catch (e) { setIssue(e instanceof Error ? e.message : 'Could not resend the code.') }
@@ -84,6 +87,7 @@ export function Account({ demo }: { demo: () => void }) {
       </div>
     </form>}
     <button className="secondary full" onClick={demo}>Try Demo</button>
+    <button className="secondary full account-back" onClick={practice}>Practice sign-up</button>
   </>
 }
 

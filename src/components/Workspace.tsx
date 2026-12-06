@@ -24,9 +24,9 @@ import { StudentProfile } from './StudentProfile'
 const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
   engine: 'Engine & Demo', attention: 'Needs attention' } as const
 
-export function Workspace({ demo, profile, identity, help, helpActor, modeActions, profileActions, resetHelp, confirmed = false, saveProfile }: {
+export function Workspace({ demo, profile, identity, help, helpActor, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
   demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection; helpActor: string; modeActions?: ReactNode;
-  profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; confirmed?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
+  profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; studentVerified?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
 }) {
   const { route,hash } = useRoute()
   const scope = demo.guest ? 'guest.' + helpActor : (demo.canRunDemo ? 'showcase.' : 'campus.') + profile.id
@@ -128,7 +128,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
       </>}
       {page === 'activity' && <Activity route={route} demo={demo} profile={profile} help={help} rings={rings}
         requests={personal} helpActor={helpActor} />}
-      {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} confirmed={confirmed}
+      {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} studentVerified={studentVerified}
         counts={counts} helpReady={help.ready} availability={help.snapshot?.availability ?? []} save={saveProfile}
         writable={demo.writable} actions={profileActions} />}
       {page === 'engine' && (demo.ready ? <Engine demo={demo} userId={profile.id} /> : !demo.readError && <LoadingScreen label="Matching inspector" />)}

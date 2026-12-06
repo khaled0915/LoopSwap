@@ -12,8 +12,8 @@ const listFields = [
 ] as const
 const preferences = { either: 'Online or on campus', campus: 'On campus', online: 'Online' } as const
 
-export function StudentProfile({ profile, guest, showcase, confirmed, counts, helpReady, availability, save, writable, actions }: {
-  profile: Student; guest: boolean; showcase: boolean; confirmed: boolean; counts: ReturnType<typeof activityCounts>;
+export function StudentProfile({ profile, guest, showcase, studentVerified, counts, helpReady, availability, save, writable, actions }: {
+  profile: Student; guest: boolean; showcase: boolean; studentVerified: boolean; counts: ReturnType<typeof activityCounts>;
   helpReady: boolean; availability: QuickHelpAvailability[]; save?: (change: ProfileUpdate) => Promise<boolean>; writable: boolean;
   actions: ReactNode
 }) {
@@ -25,7 +25,8 @@ export function StudentProfile({ profile, guest, showcase, confirmed, counts, he
         <h2>{profile.name}</h2>
         <p className="meta">{guest ? 'Demo persona' : showcase ? 'Showcase sandbox' : 'Campus Skill Exchange'}</p>
       </div></div>
-      {!guest && <p className="meta">{confirmed ? 'Account email confirmed' : 'Account email confirmation pending'} · AIUB student verification: Unverified</p>}
+      {!guest && <p className="meta">{showcase ? 'Showcase demo account'
+        : studentVerified ? 'AIUB student email verified' : 'AIUB student email unverified'}</p>}
       {editing && save ? <ProfileForm profile={profile} save={save} writable={writable} fixedName={showcase} close={() => setEditing(false)} /> : <>
         <dl className="profile-details">
           {details.studentId && <><dt>Student ID</dt><dd>{details.studentId}</dd></>}

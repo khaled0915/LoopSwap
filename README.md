@@ -15,17 +15,19 @@ npx supabase status --env | node scripts/setup-local.mjs
 npm run dev:local
 ```
 
-Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the schema, creates or reuses the restricted API database login, and provisions four Supabase Auth users in a shared showcase sandbox. The generated configuration lives in ignored `.env.localstack.local`. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
+Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the six base schema scripts, creates or reuses the restricted API database login, and provisions four Supabase Auth users. It then installs the AIUB student sign-up restriction from `supabase/student_signup.sql` and assigns the four users to a shared showcase sandbox. Rerunning the script is safe. The generated configuration lives in ignored `.env.localstack.local`. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
 
 If port 5173 is already in use, run `npm run dev:local -- --port 5178` and open [port 5178](http://127.0.0.1:5178/). The local Auth settings allow password recovery on both ports.
 
 On a supported Linux or WSL distribution with Supabase CLI installed, you can use the native runtime without Docker. From the repo in that distribution, run `SUPABASE_EXPERIMENTAL_STACK=1 supabase start --runtime native --preparation on-demand`. Run the remaining setup commands against that local stack.
 
-For real signup locally, use a test email and password, then copy the sign-up code from [Mailpit](http://127.0.0.1:54324/). Enter it before completing the display-name step. Test **Forgot password?** with that email and open the reset link from Mailpit in the same browser and on the same LoopSwap origin. The local setup script preconfirms only the four fictional showcase accounts.
+For real signup locally, use a fictional @student.aiub.edu email and password, then copy the sign-up code from [Mailpit](http://127.0.0.1:54324/). Enter it before completing the display-name step. Test **Forgot password?** with that email and open the reset link from Mailpit in the same browser and on the same LoopSwap origin. The local setup script preconfirms only the four fictional showcase accounts.
 
-If you only want the browser demo, run `npm run dev -- --host` and choose **Try Demo**. It supports browser-only storage when Supabase is unavailable.
+`npm run dev` is an alias for `npm run dev:local`. Both start Vite in `localstack` mode on `127.0.0.1:5173` with a strict port and read the ignored `.env.localstack.local`, so don't append `--host`. After restarting your computer, start the local Supabase stack again, then run `npm run dev`. Use the same browser address each time so the session and drafts stay available. **Try Demo** also works with browser-only storage when Supabase is unavailable. For a frontend-only session without the local stack, run `npx vite`, which uses Vite's default mode and your optional `.env.local`.
 
 ## Three-minute judge demo
+
+To open with the AIUB-only sign-up, choose **Practice sign-up** on the sign-in screen. A non-AIUB address is rejected. Enter a fictional @student.aiub.edu address, then type the practice code shown on screen (`246810`). **Join the skill exchange** then opens Try Demo. The walkthrough creates no account and sends no email, so it also works offline.
 
 Open LoopSwap and select **Try Demo**. Use the persona switcher in the header. For an offline run, open the deployed app online once and wait for its service worker to finish installing before turning off the connection.
 
@@ -49,7 +51,7 @@ Loading a swap scenario replaces the demo’s swap requests and rings. Guest Qui
 
 1. On an isolated Supabase preview project, run `supabase/schema.sql`, `supabase/skill_exchange.sql`, `supabase/quick_help.sql`, `supabase/quick_help_sessions.sql`, `supabase/quick_help_relay.sql`, and the reviewed `supabase/student_profiles.sql` in that order. Keep the `loopswap` schema outside the exposed Data API schemas.
 2. Set the Auth site URL and allow that origin’s exact `/auth/recovery` redirect. Configure an SMTP sender, copy `supabase/templates/confirmation.html` to the **Confirm signup** email template, and enable **Confirm email** in preview. Verify that the sign-up code and password-reset email reach a real inbox.
-3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords and confirm their emails as test accounts, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately.
+3. In the preview Auth dashboard, create the four addresses listed in `supabase/showcase.sql` with generated passwords and confirm their emails as test accounts, then run the script. It assigns them to the showcase workspace and inserts the initial seed once. Give the passwords to testers privately. After a reviewed rollout, apply the optional seventh script, `supabase/student_signup.sql`, to restrict new sign-ups to @student.aiub.edu addresses. Existing accounts keep their access. Once the restriction is installed, the dashboard can no longer create the four showcase addresses. Recreate one through the Auth admin API with `email_confirm: true` and app metadata `loopswap_showcase: true`.
 4. Set a generated password and LOGIN on the existing `loopswap_api` database role. In Vercel Preview, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public publishable or legacy anon key), and server-only `LOOPSWAP_DATABASE_URL`. Use the transaction-pooler URL with username `loopswap_api.<project-ref>` and TLS. Keep the database URL out of client variables. Use Vite, `npm run build`, and output `dist`.
 5. Smoke-test signup and password recovery, separate-user ring acceptance, chat, Help Relay, and the guest demo in Preview. Apply the reviewed profile migration before promoting the new app. Confirm hosted email delivery before enabling **Confirm email** in Production. Test the installed PWA over HTTPS and confirm it opens in standalone mode.
 
@@ -72,4 +74,13 @@ On **Create** and **Explore**, choose **Skill Exchange** to trade skills through
 
 ## Verification
 
-Run `npm run test` and `npm run build`. The PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`, with an `auth.users` fixture and all six schema scripts applied. Tests cover concurrent matches, private profiles, Quick Help discovery and claims, relay privacy, retries, and workspace isolation.
+Run `npm run test` and `npm run build`. The PostgreSQL integration tests use the real schema and API handlers behind a simulated Auth endpoint. Set `LOOPSWAP_TEST_ADMIN_URL` and `LOOPSWAP_TEST_RUNTIME_URL` to admin and restricted-role connections for a disposable PostgreSQL database named `loopswap_integration_test` on `127.0.0.1`. Prepare it with this fixture, apply the six base schema scripts, and give `loopswap_api` a LOGIN password:
+
+```sql
+create role anon nologin;
+create role authenticated nologin;
+create schema auth;
+create table auth.users(id uuid primary key, email text unique, raw_app_meta_data jsonb default '{}'::jsonb);
+```
+
+Don't apply `student_signup.sql` to that database. Its test applies the restriction inside a rolled-back transaction so the other suites can keep their fixture addresses. Tests cover concurrent matches, private profiles, Quick Help discovery and claims, relay privacy, retries, workspace isolation, and the student sign-up restriction.

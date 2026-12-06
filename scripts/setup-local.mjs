@@ -55,10 +55,11 @@ async function setup() {
   const admin = localAdminKey && createClient(api.href,localAdminKey,{
     auth:{ persistSession:false,autoRefreshToken:false,storageKey:'loopswap.setup.admin' },
   })
+  const sql = async file => db.query(await readFile(new URL('../supabase/' + file,import.meta.url),'utf8'))
   await db.connect()
   try {
     for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql','quick_help_sessions.sql','quick_help_relay.sql','student_profiles.sql']) {
-      await db.query(await readFile(new URL('../supabase/' + file,import.meta.url),'utf8'))
+      await sql(file)
     }
     // Generated hexadecimal above. PostgreSQL DDL does not accept bind variables for role passwords.
     await db.query("alter role loopswap_api login password '" + password + "'")
@@ -70,7 +71,7 @@ async function setup() {
         if (!admin) throw new Error('Local Supabase status must include its admin key to provision showcase accounts.')
         const provisioned = existing
           ? await admin.auth.admin.updateUserById(existing.id,{ email_confirm: true })
-          : await admin.auth.admin.createUser({ email,password,email_confirm: true })
+          : await admin.auth.admin.createUser({ email,password,email_confirm: true,app_metadata:{ loopswap_showcase:true } })
         if (provisioned.error) throw new Error('Could not provision the local showcase account for ' + name + '.')
       }
       const result = await auth.auth.signInWithPassword({ email,password })
@@ -78,7 +79,8 @@ async function setup() {
         throw new Error('Could not sign in as ' + name + ': ' + (result.error?.message ?? 'Local showcase session was not returned.'))
       }
     }
-    await db.query(await readFile(new URL('../supabase/showcase.sql',import.meta.url),'utf8'))
+    await sql('student_signup.sql')
+    await sql('showcase.sql')
   } finally { await db.end() }
 
   await writeFile(stackEnv, 'VITE_SUPABASE_URL=' + api.origin + '\nVITE_SUPABASE_ANON_KEY=' + publicKey +
