@@ -8,8 +8,9 @@ import { LoadingScreen } from './DemoFeedback'
 
 const categories = [['overall', 'Overall'], ['skill_exchange', 'Skill Exchange'], ['quick_help', 'Quick Help']] as const
 const periods = [['week', 'This week'], ['month', 'This month'], ['all', 'All time']] as const
+const noDemoHelp: { helperName: string; claimId: string }[] = []
 
-export function Leaderboard({ guest, viewerId, exchange, requests, demoHelp = [] }: {
+export function Leaderboard({ guest, viewerId, exchange, requests, demoHelp = noDemoHelp }: {
   guest: boolean; viewerId: string; exchange: ExchangeState; requests: QuickHelpRequestView[]
   demoHelp?: { helperName: string; claimId: string }[]
 }) {
@@ -22,18 +23,22 @@ export function Leaderboard({ guest, viewerId, exchange, requests, demoHelp = []
   const resolved = (guest ? demoHelp.map(item => item.claimId) : requests.filter(request => request.status === 'resolved').map(request => request.id)).join()
 
   useEffect(() => {
-    if (guest) {
-      const at = new Date().toISOString()
-      const ids = new Map(exchange.profiles.map(profile => [profile.name, profile.id]))
-      const help = demoHelp.map(item => ({ userId: ids.get(item.helperName) ?? item.helperName, name: item.helperName,
-        activityType: 'quick_help' as const, sourceId: item.claimId, points: quickHelpPoints, label: 'Resolved Quick Help', createdAt: at }))
-      setBoard(rankContributions([...exchangeContributions(exchange, at), ...help],
-        { category, period, now: new Date(), viewerId }))
-      setLoading(false)
-      setError('')
-      return
-    }
+    if (!guest) return
+    const at = new Date().toISOString()
+    const ids = new Map(exchange.profiles.map(profile => [profile.name, profile.id]))
+    const help = demoHelp.map(item => ({ userId: ids.get(item.helperName) ?? item.helperName, name: item.helperName,
+      activityType: 'quick_help' as const, sourceId: item.claimId, points: quickHelpPoints, label: 'Resolved Quick Help', createdAt: at }))
+    setBoard(rankContributions([...exchangeContributions(exchange, at), ...help],
+      { category, period, now: new Date(), viewerId }))
+    setLoading(false)
+    setError('')
+  }, [guest, viewerId, category, period, completed, resolved, exchange, demoHelp])
+
+  useEffect(() => {
+    if (guest) return
     let cancel = false
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 15000)
     setLoading(true)
     setError('')
     void (async () => {
@@ -41,17 +46,17 @@ export function Leaderboard({ guest, viewerId, exchange, requests, demoHelp = []
         const token = (await accountClient?.auth.getSession())?.data.session?.access_token
         if (!token) throw new Error('Sign in to see the leaderboard.')
         const response = await fetch(`/api/leaderboard?category=${category}&period=${period}`, {
-          headers: { Authorization: 'Bearer ' + token },
+          headers: { Authorization: 'Bearer ' + token }, signal: controller.signal,
         })
         const body = await response.json() as LeaderboardView & { error?: string }
         if (!response.ok) throw new Error(body.error ?? 'The leaderboard is unavailable.')
         if (!cancel) setBoard(body)
       } catch (reason) {
-        if (!cancel) setError(reason instanceof Error ? reason.message : 'The leaderboard is unavailable.')
+        if (!cancel) setError(reason instanceof Error && reason.name !== 'AbortError' ? reason.message : 'The leaderboard is unavailable.')
       } finally { if (!cancel) setLoading(false) }
     })()
-    return () => { cancel = true }
-  }, [guest, viewerId, category, period, completed, resolved, exchange, requests, demoHelp])
+    return () => { cancel = true; controller.abort(); window.clearTimeout(timer) }
+  }, [guest, category, period])
 
   return <>
     <p className="eyebrow">Contributions</p>

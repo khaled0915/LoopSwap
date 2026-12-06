@@ -136,7 +136,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
       {page === 'leaderboard' && <Leaderboard guest={demo.guest} viewerId={profile.id} exchange={demo.exchange}
         requests={help.snapshot?.requests ?? []} demoHelp={demo.guest && help.demoState ? help.demoState.requests.flatMap(request =>
           request.session?.status === 'resolved' && request.claim?.status === 'accepted'
-            ? [{ helperName: request.claim.helperName, claimId: request.claim.id }] : []) : []} />}
+            ? [{ helperName: request.claim.helperName, claimId: request.claim.id }] : []) : undefined} />}
       {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} studentVerified={studentVerified}
         counts={counts} helpReady={help.ready} availability={help.snapshot?.availability ?? []} save={saveProfile}
         writable={demo.writable} actions={profileActions} />}
