@@ -10,7 +10,10 @@ const filters = ['All','Direct Swap','Closes a Ring',...kinds] as const
 function SwapDetails({ intent }: { intent: Intent }) {
   return <>
     <div className="card-head"><h2>{intent.userName}</h2><span className="tag">{swapKindLabel(intent.kind)}</span></div>
-    <p><b>Offers</b> {skillLabel(intent.offerSkill)} · <b>Needs</b> {skillLabel(intent.needSkill)}</p>
+    <div className="swap-split">
+      <p><span>Offers</span><strong>{skillLabel(intent.offerSkill)}</strong></p>
+      <p><span>Needs</span><strong>{skillLabel(intent.needSkill)}</strong></p>
+    </div>
     <p className="meta">{intent.campusSpot} · {intent.durationMins} min · {intent.slot}</p>
   </>
 }
@@ -47,14 +50,14 @@ export function Explore({ demo, profile, draft, draftId, prefill, item }: {
   return <>
     <div className="chips"><a className="secondary" href={activityLink('exchange','posts')}>My Requests</a></div>
     {item ? <a className="secondary back-link" href={exploreLink('exchange')}>Browse all swaps</a> : <>
-      <label>I can offer<input value={offer} maxLength={48} onChange={e => setOffer(e.target.value)} /></label>
+      <label>I can offer<input value={offer} maxLength={48} placeholder="Skill you can offer, such as Python" onChange={e => setOffer(e.target.value)} /></label>
       <div className="chips filters" role="group" aria-label="Swap filters">{filters.map(f =>
         <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>
           {f === kinds[0] || f === kinds[1] ? swapKindLabel(f) : f}
         </button>)}
       </div>
     </>}
-    {cards.map(({ intent, draft: proposed, size }) => <article className="surface" key={intent.id}>
+    {cards.map(({ intent, draft: proposed, size }) => <article className="surface opportunity-card" key={intent.id}>
       <SwapDetails intent={intent} />
       {size > 0 && <p className="meta">{size === 2 ? 'Potential direct swap' : `Could close a ${size}-way Swap Ring`}</p>}
       <button className="secondary" onClick={() => prefill(proposed)}>{size ? 'Close This Loop' : 'Prepare swap'}</button>

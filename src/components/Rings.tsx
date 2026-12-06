@@ -54,7 +54,7 @@ export function RingCard({ ring, demo, userId }: { ring: Ring; demo: Demo; userI
   const mine = ring.members.find((_, i) => members[i].userId === userId)
   const accepted = ring.members.filter(m => m.accepted).length
   return <section className="ring-card">
-    <div className="card-head"><h2>{members.length}-way Swap Ring</h2><span className="tag">{ring.status}</span></div>
+    <div className="card-head"><h2>{members.length}-way Swap Ring</h2><span className={'tag status-' + ring.status}>{ring.status}</span></div>
     <Diagram members={members} />
     <h3>{accepted}/{members.length} accepted</h3>
     <ul>{ring.members.map((m, i) => <li className="pair" key={m.intentId}><span>{members[i].userName}</span>

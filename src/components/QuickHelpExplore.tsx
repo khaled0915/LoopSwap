@@ -28,9 +28,8 @@ export function QuickHelpFeedback({ connection }: { connection: QuickHelpConnect
 
 function HelpDetails({ request }: { request: QuickHelpSummary }) {
   return <>
-    <p className="meta">{request.requesterName} · {skillLabel(request.topic)}{request.courseCode && ' · ' + request.courseCode}</p>
-    <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}
-      {request.urgency === 'urgent' && ' · Urgent'}</p>
+    <p><b>{skillLabel(request.topic)}</b>{request.courseCode && ' · ' + request.courseCode}</p>
+    <p className="meta">{request.requesterName} · {request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}</p>
     <p className="meta">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time</p>
   </>
 }
@@ -55,7 +54,7 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
   const status = statusLabel[request.status]
   const label = session ? quickHelpSessionLabels[session.status] : request.relayed && request.status === 'open' ? 'Relayed · Open' : status
   return <article className="surface help-card">
-    <div className="card-head"><h2>{request.title}</h2><span className="tag">{label}</span></div>
+    <div className="card-head"><h2>{request.title}</h2><span className={'tag status-' + (session?.status ?? request.status)}>{label}</span></div>
     <HelpDetails request={request} />
     {request.description && <p className="help-description">{request.description}</p>}
     {request.handoffNote && <div className="coordination-panel">
@@ -129,13 +128,14 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
     {item ? <a className="secondary back-link" href={exploreLink('quick-help')}>Browse all help requests</a> : <>
       <div className="form-grid">
         <label>Filter by course<input value={course} onChange={e => setCourse(e.target.value)} maxLength={24} /></label>
-        <label>Filter by topic<input value={topic} onChange={e => setTopic(e.target.value)} maxLength={48} /></label>
+        <label>Filter by topic<input value={topic} placeholder="Search a topic, such as SQL" onChange={e => setTopic(e.target.value)} maxLength={48} /></label>
       </div>
       <div className="chips" role="group" aria-label="Quick Help filters">{filters.map(value =>
         <button key={value} aria-pressed={value === filter} onClick={() => setFilter(value)}>{value}</button>)}</div>
     </>}
-    {requests.map(request => <article key={request.id} className="surface help-card">
-      <h2>{request.title}</h2><HelpDetails request={request} />
+    {requests.map(request => <article key={request.id} className="surface help-card opportunity-card">
+      <div className="card-head"><h2>{request.title}</h2><span className={'tag' + (request.urgency === 'urgent' ? ' status-cancelled' : '')}>{request.urgency === 'urgent' ? 'Urgent' : 'Open'}</span></div>
+      <HelpDetails request={request} />
       {request.canClaim ? <button className="action" disabled={!connection.writable} onClick={async () => {
         if (await connection.dispatch({ type: 'claimRequest', helpRequestId: request.id })) location.hash = activityLink('quick-help','helping',request.id)
       }}>Claim request</button> : <p className="meta">Your current helper availability does not qualify for this request.</p>}

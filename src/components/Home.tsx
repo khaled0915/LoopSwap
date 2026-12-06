@@ -1,4 +1,4 @@
-import { ArrowRight, HandHelping, Orbit, Repeat2 } from 'lucide-react'
+import { ArrowRight, HandHelping, Orbit, Repeat2, Trophy } from 'lucide-react'
 import { activityLink, createLink, exploreLink } from '../lib/navigation'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import type { ActivityLink, activityCounts } from '../lib/studentActivity'
@@ -22,16 +22,17 @@ export function Home({ name, counts, activities, swaps, help, exchangeReady, exc
     <div className="home-greeting"><h1>{greeting}, {name}</h1><p>What would you like to learn today?</p></div>
     <div className="service-cards">
       <section className="service-card exchange-card"><span className="service-icon"><Repeat2 size={20} /></span>
-        <h2>Skill Exchange</h2><p>Share what you know and learn a skill through direct swaps or Swap Rings.</p>
+        <h2>Skill Exchange</h2><p>Teach a skill and learn another through a swap or a Swap Ring.</p>
         <div className="service-actions"><a className="action" href={exploreLink('exchange')}>Explore Exchanges</a>
           <a className="secondary" href={createLink('exchange')}>Create Swap</a></div>
       </section>
       <section className="service-card quick-help-card"><span className="service-icon"><HandHelping size={20} /></span>
-        <h2>Quick Help</h2><p>Need help with a specific problem? Find an AIUB student who can help.</p>
+        <h2>Quick Help</h2><p>Get help with one problem, without a skill in return.</p>
         <div className="service-actions"><a className="action" href={exploreLink('quick-help')}>Find Help</a>
           <a className="secondary" href={createLink('quick-help')}>Request Help</a></div>
       </section>
     </div>
+    <a className="leader-strip" href="#leaderboard"><span><strong>Leaderboard</strong><small>See contributors in your workspace</small></span><Trophy size={18} /></a>
     <section aria-labelledby="dashboard-summary" className="home-section"><h2 id="dashboard-summary">Your activity</h2>
       <div className="dashboard-stats">
         <a href={activityLink('exchange','rings')}><strong>{exchangeReady ? counts.active : '—'}</strong><span>Active Swap Rings</span></a>
