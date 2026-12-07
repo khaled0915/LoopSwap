@@ -15,8 +15,10 @@ async function loadWorkspace(db: PoolClient, workspace: Workspace): Promise<Exch
     select user_id id, display_name name from loopswap.profiles where workspace_id=$1`, [workspace])
   const { rows: intents } = await db.query<Intent>(`
     select i.id, i.user_id "userId", p.display_name "userName", i.offer_skill "offerSkill", i.need_skill "needSkill",
-      i.course_code "courseCode", i.slot, i.campus_spot "campusSpot", i.duration_mins "durationMins", i.kind, i.status
+      i.course_code "courseCode", i.slot, i.campus_spot "campusSpot", i.duration_mins "durationMins", i.kind, i.status,
+      d.details->>'program' "userProgram", d.details->>'faculty' "userFaculty"
     from loopswap.intents i join loopswap.profiles p on p.user_id=i.user_id
+    left join loopswap.student_profile_details d on d.workspace_id=i.workspace_id and d.user_id=i.user_id
     where i.workspace_id=$1 order by i.created_at,i.id`, [workspace])
   const { rows: rings } = await db.query<Omit<Ring,'members'>>(`
     select id, status, meetup from loopswap.rings where workspace_id=$1 order by created_at,id`, [workspace])

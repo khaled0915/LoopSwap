@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg'
+import { facultyName, findProgram } from '../src/lib/aiubPrograms.js'
 import { emptyProfileDetails, type ProfileDetails } from '../src/lib/profileDetails.js'
 import type { Profile } from '../src/lib/skillExchange.js'
 import { ApiError, object, text } from '../src/lib/requestInput.js'
@@ -26,10 +27,22 @@ export async function updateProfile(db: PoolClient, actor: Profile & { workspace
   if (meetingPreference !== 'either' && meetingPreference !== 'online' && meetingPreference !== 'campus') {
     throw new ApiError(400,'Choose a meeting preference.')
   }
+  // The server derives the faculty from the official program list rather than trusting the client.
+  const program = text(input.program,'an academic program',96,0)
+  let faculty = ''
+  if (program) {
+    const known = findProgram(program)
+    if (!known) throw new ApiError(400,'Choose your AIUB academic program from the list.')
+    faculty = facultyName(known.faculty)
+  }
+  // Batch and the free-text department are retired from the UI. Legacy values already stored
+  // in a student's details are carried forward untouched rather than deleted.
+  const existing = await readProfileDetails(db,actor.workspace,actor.id)
   const details: ProfileDetails = {
     studentId: text(input.studentId,'a student ID',32,0),
-    department: text(input.department,'a department',64,0),
-    batch: text(input.batch,'a batch',32,0),
+    department: text(input.department,'a department',64,0) || existing.department,
+    ...(existing.batch ? { batch: existing.batch } : {}),
+    faculty, program,
     availability: text(input.availability,'your availability',120,0),
     teachSkills: list('teachSkills',48), learnSkills: list('learnSkills',48),
     courses: list('courses',24,true), helpTopics: list('helpTopics',48), meetingPreference,

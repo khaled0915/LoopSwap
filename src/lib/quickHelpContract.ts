@@ -47,19 +47,23 @@ export type QuickHelpSession = {
   history: { id: string; type: QuickHelpEvent; at: string; note: string | null }[]
 }
 
-export type QuickHelpPastSession = { claimId: string; helperName: string; session: QuickHelpSession }
+export type QuickHelpPastSession = { claimId: string; helperName: string; helperProgram?: string | null;
+  helperFaculty?: string | null; session: QuickHelpSession }
 
 export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   id: string
   requesterId: string
   requesterName: string
+  requesterProgram?: string | null
+  requesterFaculty?: string | null
   description: string | null
   status: 'open' | 'claimed' | 'accepted' | 'expired' | 'resolved' | 'cancelled'
   canClaim: boolean
   relayed: boolean
   handoffNote: string | null
-  claim: { id: string; helperId: string; helperName: string; status: 'pending' | 'accepted' } | null
-  recommendations: { id: string; name: string; reasons: string[] }[]
+  claim: { id: string; helperId: string; helperName: string; helperProgram?: string | null;
+    helperFaculty?: string | null; status: 'pending' | 'accepted' } | null
+  recommendations: { id: string; name: string; program?: string | null; faculty?: string | null; reasons: string[] }[]
   session: QuickHelpSession | null
   pastSessions: QuickHelpPastSession[]
 }
@@ -71,10 +75,12 @@ export type QuickHelpSnapshot = {
   discovery?: QuickHelpSummary[]
 }
 
-export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'topic' | 'courseCode' |
-  'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' | 'availableUntil' | 'canClaim'>
+export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'requesterProgram' |
+  'requesterFaculty' | 'topic' | 'courseCode' | 'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' |
+  'availableUntil' | 'canClaim'>
 
-export function quickHelpSummary({ id, title, requesterName, topic, courseCode, urgency, durationMins,
-  meetingMode, availableFrom, availableUntil, canClaim }: QuickHelpSummary): QuickHelpSummary {
-  return { id, title, requesterName, topic, courseCode, urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim }
+export function quickHelpSummary({ id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode,
+  urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim }: QuickHelpSummary): QuickHelpSummary {
+  return { id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode, urgency, durationMins,
+    meetingMode, availableFrom, availableUntil, canClaim }
 }

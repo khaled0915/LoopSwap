@@ -63,6 +63,13 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Community Board API with PostgreSQL',
     for (const [userId,workspace,name] of profileRows) {
       await db.query('insert into loopswap.profiles(user_id,workspace_id,display_name) values ($1,$2,$3)', [userId,workspace,name])
     }
+    const identityRows = [
+      [author,'campus',{ studentId: '22-11111-1', batch: 'Spring 22', program: 'BSc in Computer Science and Engineering', faculty: 'Faculty of Science and Technology' }],
+      [peer,'campus',{ studentId: '22-22222-1', batch: 'Spring 22', program: 'Bachelor of Business Administration', faculty: 'Faculty of Business Administration' }],
+    ] as const
+    for (const [userId,workspace,details] of identityRows) {
+      await db.query('insert into loopswap.student_profile_details(workspace_id,user_id,details) values ($1,$2,$3)', [workspace,userId,details])
+    }
     await new Promise<void>(resolve => server.listen(0,'127.0.0.1',resolve))
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Test server did not open.')
@@ -100,8 +107,9 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Community Board API with PostgreSQL',
     type: 'question',
     title: 'Why does this SQL join duplicate rows?',
     description: 'Comparing primary keys in two tables with an inner join.',
-    category: 'Database',
-    courseCode: 'CSE2101',
+    category: 'Academic Course',
+    courseName: 'Database Management',
+    courseCode: 'CSC 2108',
   } as const
   const { type: _draftType, ...editDraft } = postDraft
   const createCommand = (postId: string, type: CommunityPostType = 'question') => ({
@@ -119,19 +127,26 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Community Board API with PostgreSQL',
     for (const post of [
       { ...postDraft, title: 'bad' },
       { ...postDraft, category: 'Not a category' },
+      { ...postDraft, courseName: null },
+      { ...postDraft, courseName: '  ' },
     ]) {
       expect(await send(author,{ type: 'createPost', postId: uuid(), post })).toHaveProperty('status',400)
     }
+    const nonAcademic = { ...postDraft, category: 'Business and Finance', courseName: null }
+    expect(await send(peer,{ type: 'createPost', postId: uuid(), post: nonAcademic })).toHaveProperty('status',200)
 
     const postId = uuid()
     const spoofed = { ...createCommand(postId), workspace: 'showcase', authorId: showcase }
     const created = await snapshot(send(author,spoofed))
     expect(created.workspace).toBe('campus')
     const summary = created.posts.find(post => post.id === postId)
-    expect(summary).toMatchObject({ own: true, authorName: 'Community author', status: 'unresolved' })
+    expect(summary).toMatchObject({ own: true, authorName: 'Community author', status: 'unresolved',
+      authorProgram: 'BSc in Computer Science and Engineering', authorFaculty: 'Faculty of Science and Technology' })
     for (const key of ['authorId','userId','email','reason','reporterId']) expect(summary).not.toHaveProperty(key)
     expect(JSON.stringify(summary)).not.toContain(author)
     expect(JSON.stringify(summary)).not.toContain('@student.aiub.edu')
+    expect(JSON.stringify(summary)).not.toContain('22-11111-1')
+    expect(JSON.stringify(summary)).not.toContain('Spring 22')
     expect(await send(author,{ type: 'addReply', postId, replyId: uuid(), text: 'x' })).toHaveProperty('status',400)
 
     const showcaseView = await detail(showcase,postId)
@@ -170,6 +185,10 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Community Board API with PostgreSQL',
     await snapshot(send(peer,{ type: 'addReply', postId, replyId: replyA, text: replyText }))
     await snapshot(send(peer,{ type: 'addReply', postId, replyId: replyB, text: 'Use a smaller example and compare the row counts.' }))
     await snapshot(send(author,{ type: 'addReply', postId, replyId: ownReply, text: 'I reproduced it with two child rows.' }))
+    const crossDepartment = (await detail(author,postId)).thread!
+    expect(crossDepartment.replies.find(reply => reply.id === replyA)).toMatchObject({
+      authorName: 'Community peer', authorProgram: 'Bachelor of Business Administration', authorFaculty: 'Faculty of Business Administration' })
+    expect(JSON.stringify(crossDepartment.replies)).not.toContain('22-22222-1')
     expect(await send(author,{ type: 'acceptReply', postId, replyId: ownReply })).toHaveProperty('status',409)
 
     const otherPostId = uuid()

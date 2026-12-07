@@ -1,13 +1,28 @@
 import type { CampusSnapshot } from './campusContract.js'
 
-export const communityCategories = ['Programming','Database','Algorithms','Math','Networking','Project','Exam prep','Other'] as const
+export const communityCategories = [
+  'Academic Course',
+  'Programming and Technology',
+  'Business and Finance',
+  'Engineering and Architecture',
+  'Health and Life Sciences',
+  'Mathematics and Science',
+  'Languages and Writing',
+  'Design and Creativity',
+  'Marketing and Management',
+  'Research and Projects',
+  'Career and Professional Development',
+  'General Discussion',
+  'Other',
+] as const
+export const academicCourseCategory = 'Academic Course'
 export type CommunityCategory = typeof communityCategories[number]
 export type CommunityPostType = 'question' | 'discussion'
 export type CommunityStatus = 'unresolved' | 'resolved' | 'active' | 'closed'
 
 export const communityLimits = {
   title: [5,80], description: [10,1500], reply: [2,1000], reason: [5,300], courseCode: 24,
-  excerpt: 160, feed: 100, postsPerHour: 5, repliesPerTenMinutes: 20, reportsPerDay: 10,
+  excerpt: 160, feed: 100, postsPerHour: 5, repliesPerTenMinutes: 20, reportsPerDay: 10, courseName: 80,
 } as const
 
 export type CommunityDraft = {
@@ -15,6 +30,7 @@ export type CommunityDraft = {
   title: string
   description: string
   category: CommunityCategory
+  courseName: string | null
   courseCode: string | null
 }
 
@@ -31,6 +47,8 @@ export type CommunityPostSummary = Omit<CommunityDraft,'description'> & {
   id: string
   excerpt: string
   authorName: string
+  authorProgram: string | null
+  authorFaculty: string | null
   status: CommunityStatus
   replyCount: number
   helpfulCount: number
@@ -44,6 +62,8 @@ export type CommunityPostSummary = Omit<CommunityDraft,'description'> & {
 export type CommunityReply = {
   id: string
   authorName: string
+  authorProgram: string | null
+  authorFaculty: string | null
   text: string
   createdAt: string
   helpfulCount: number

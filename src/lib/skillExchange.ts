@@ -15,7 +15,8 @@ export const kinds = ['Micro-Help', 'Project Partner'] as const
 export function swapKindLabel(kind: typeof kinds[number]) {
   return kind === 'Micro-Help' ? 'Short swap' : kind
 }
-export type Intent = SwapIntent & { campusSpot: string; kind: typeof kinds[number] }
+export type Intent = SwapIntent & { campusSpot: string; kind: typeof kinds[number];
+  userProgram?: string | null; userFaculty?: string | null }
 export type Profile = { id: string; name: string }
 export type Member = { intentId: string; accepted: boolean; completed: boolean }
 export type MeetupDraft = { startsAt: string; place: string; link?: string }

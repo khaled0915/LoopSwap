@@ -6,6 +6,7 @@ import { formatDhaka } from '../lib/dhakaTime'
 import { exploreLink } from '../lib/navigation'
 import { uuid } from '../lib/skillExchange'
 import type { CommunityConnection } from '../lib/useCommunity'
+import { AuthorLine } from './AuthorLine'
 import { CommunityEditForm } from './CommunityPostForm'
 
 function ReplyForm({ postId, replies, connection }: { postId: string; replies: CommunityReply[]; connection: CommunityConnection }) {
@@ -59,7 +60,8 @@ function ReplyCard({ reply, thread, connection }: { reply: CommunityReply; threa
   const open = isOpenPost(thread.status)
   const canAccept = thread.own && thread.type === 'question' && open && !reply.own && !thread.replies.some(item => item.accepted)
   return <article className={'surface reply-card' + (reply.accepted ? ' accepted-reply' : '')}>
-    <div className="card-head"><h3>{reply.authorName}</h3>{reply.accepted && <span className="tag status-resolved"><Check size={12} /> Accepted</span>}</div>
+    <div className="card-head"><AuthorLine name={reply.authorName} program={reply.authorProgram} faculty={reply.authorFaculty} />
+      {reply.accepted && <span className="tag status-resolved"><Check size={12} /> Accepted</span>}</div>
     <p className="community-text">{reply.text}</p>
     <p className="meta">{formatDhaka(reply.createdAt)}</p>
     <div className="chips">
@@ -93,7 +95,8 @@ export function CommunityThread({ thread, connection, fillHelp }: {
     <a className="secondary back-link" href={exploreLink('community')}>Back to Community Board</a>
     <article className="surface community-thread">
       <div className="card-head"><h2>{thread.title}</h2><span className={'tag community-tag status-' + thread.status}>{thread.status}</span></div>
-      <p className="meta">{thread.authorName} · {thread.type} · {thread.category}{thread.courseCode ? ' · ' + thread.courseCode : ''}</p>
+      <AuthorLine name={thread.authorName} program={thread.authorProgram} faculty={thread.authorFaculty} />
+      <p className="meta">{thread.type} · {thread.category}{thread.courseName ? ' · ' + thread.courseName : ''}{thread.courseCode ? ' · ' + thread.courseCode : ''}</p>
       <p className="meta">{formatDhaka(thread.createdAt)}{thread.edited ? ' · edited' : ''} · {thread.replyCount} replies</p>
       <p className="community-text">{thread.description}</p>
       <div className="chips">

@@ -58,7 +58,7 @@ async function setup() {
   const sql = async file => db.query(await readFile(new URL('../supabase/' + file,import.meta.url),'utf8'))
   await db.connect()
   try {
-    for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql','quick_help_sessions.sql','quick_help_relay.sql','student_profiles.sql','contribution_events.sql','community_board.sql']) {
+    for (const file of ['schema.sql','skill_exchange.sql','quick_help.sql','quick_help_sessions.sql','quick_help_relay.sql','student_profiles.sql','contribution_events.sql','community_board.sql','community_course_name.sql']) {
       await sql(file)
     }
     // Generated hexadecimal above. PostgreSQL DDL does not accept bind variables for role passwords.
@@ -81,6 +81,7 @@ async function setup() {
     }
     await sql('student_signup.sql')
     await sql('showcase.sql')
+    await sql('showcase_identity.sql')
   } finally { await db.end() }
 
   await writeFile(stackEnv, 'VITE_SUPABASE_URL=' + api.origin + '\nVITE_SUPABASE_ANON_KEY=' + publicKey +

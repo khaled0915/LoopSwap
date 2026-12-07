@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { communityCategories, communityLimits, type CommunityDraft, type CommunityPostType, type CommunityThread } from '../lib/communityContract'
+import { academicCourseCategory, communityCategories, communityLimits, type CommunityDraft, type CommunityPostType, type CommunityThread } from '../lib/communityContract'
 import { communityDraft } from '../lib/communityInput'
 import { createLink, exploreLink } from '../lib/navigation'
 import type { CommunityConnection } from '../lib/useCommunity'
 import { useDeviceDraft } from '../lib/useDeviceDraft'
 
-const blank = (type: CommunityPostType): CommunityDraft => ({ type, title: '', description: '', category: 'Programming', courseCode: null })
+const blank = (type: CommunityPostType): CommunityDraft => ({ type, title: '', description: '',
+  category: type === 'question' ? academicCourseCategory : 'General Discussion', courseName: null, courseCode: null })
 
 function validated(value: CommunityDraft) {
   try { return { draft: communityDraft(value), error: '' } }
@@ -26,16 +27,20 @@ function CommunityFields({ value, update, disabled }: {
         onChange={e => update({ ...value, category: e.target.value as CommunityDraft['category'] })}>
         {communityCategories.map(category => <option key={category}>{category}</option>)}
       </select></label>
-      <label>Course (optional)<input name="courseCode" maxLength={communityLimits.courseCode} placeholder="CSE101"
+      <label>Course code (optional)<input name="courseCode" maxLength={communityLimits.courseCode} placeholder="CSC 2108"
         value={value.courseCode ?? ''} disabled={disabled} onChange={e => update({ ...value, courseCode: e.target.value })} /></label>
     </div>
+    {value.category === academicCourseCategory && <label>Course name (required for Academic Course)
+      <input name="courseName" required maxLength={communityLimits.courseName} placeholder="Database Management"
+        value={value.courseName ?? ''} disabled={disabled} onChange={e => update({ ...value, courseName: e.target.value })} />
+    </label>}
   </>
 }
 
 function Preview({ draft }: { draft: CommunityDraft }) {
   return <section className="surface community-preview" aria-label="Community post preview">
     <div className="card-head"><h2>{draft.title}</h2><span className="tag community-tag">{draft.type}</span></div>
-    <p className="meta">You · {draft.category}{draft.courseCode ? ' · ' + draft.courseCode : ''}</p>
+    <p className="meta">You · {draft.category}{draft.courseName ? ' · ' + draft.courseName : ''}{draft.courseCode ? ' · ' + draft.courseCode : ''}</p>
     <p className="community-text">{draft.description}</p>
   </section>
 }
@@ -91,7 +96,7 @@ export function CommunityEditForm({ post, connection, done, cancel }: {
   post: CommunityThread; connection: CommunityConnection; done: () => void; cancel: () => void
 }) {
   const [value,setValue] = useState<CommunityDraft>({ type: post.type, title: post.title, description: post.description,
-    category: post.category, courseCode: post.courseCode })
+    category: post.category, courseName: post.courseName, courseCode: post.courseCode })
   const [submitError,setSubmitError] = useState('')
   const check = validated(value)
   async function submit(event: FormEvent<HTMLFormElement>) {

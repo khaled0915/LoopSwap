@@ -14,13 +14,16 @@ type ReplyRow = Omit<CommunityReply, 'createdAt'> & { createdAt: Date }
 
 const summaryColumns = `
   p.id, p.post_type type, p.title, left(p.description,${communityLimits.excerpt}) excerpt,
-  p.category, p.course_code "courseCode", profile.display_name "authorName",
+  p.category, p.course_name "courseName", p.course_code "courseCode", profile.display_name "authorName",
+  author_details.details->>'program' "authorProgram", author_details.details->>'faculty' "authorFaculty",
   p.closed_at is not null closed, p.edited_at is not null edited, p.author_id=$2 own,
   p.created_at "createdAt", coalesce(greatest(p.created_at, replies.latest),p.created_at) "lastActivityAt",
   replies.total "replyCount", coalesce(replies.mine,false) replied,
   helpful.total "helpfulCount", coalesce(helpful.mine,false) "viewerHelpful"`
 const summaryJoins = `
   join loopswap.profiles profile on profile.workspace_id=p.workspace_id and profile.user_id=p.author_id
+  left join loopswap.student_profile_details author_details
+    on author_details.workspace_id=p.workspace_id and author_details.user_id=p.author_id
   cross join lateral (
     select count(*)::int total, max(r.created_at) latest, bool_or(r.author_id=$2) mine
     from loopswap.community_replies r
@@ -55,10 +58,13 @@ export async function readCommunity(db: PoolClient, userId: string, request: Inc
 
     const { rows } = await db.query<ReplyRow>(`
       select r.id, profile.display_name "authorName", r.body text, r.created_at "createdAt",
+        author_details.details->>'program' "authorProgram", author_details.details->>'faculty' "authorFaculty",
         r.author_id=$2 own, coalesce(r.id=p.accepted_reply_id,false) accepted,
         helpful.total "helpfulCount", coalesce(helpful.mine,false) "viewerHelpful"
       from loopswap.community_replies r
       join loopswap.profiles profile on profile.workspace_id=r.workspace_id and profile.user_id=r.author_id
+      left join loopswap.student_profile_details author_details
+        on author_details.workspace_id=r.workspace_id and author_details.user_id=r.author_id
       join loopswap.community_posts p on p.workspace_id=r.workspace_id and p.id=r.post_id
       cross join lateral (
         select count(*)::int total, bool_or(h.user_id=$2) mine from loopswap.community_reactions h

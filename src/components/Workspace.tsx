@@ -85,7 +85,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
   function fillHelp(post: CommunityThread) {
     if (help.busy || (quick.attempted && help.readError)) return
     const next: HelpFormDraft = { ...defaultHelpDraft, title: post.title, description: post.description,
-      topic: post.category, courseCode: post.courseCode ?? '' }
+      topic: post.courseName ?? post.category, courseCode: post.courseCode ?? '' }
     if (quick.edited) setPendingHelp(next)
     else applyHelp(next)
   }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { activityLink, createLink, exploreLink } from '../lib/navigation'
+import { AuthorLine } from './AuthorLine'
 import { kinds, skillLabel, swapKindLabel, type Draft, type Intent, type Profile } from '../lib/skillExchange'
 import { swapOpportunities } from '../lib/swapOpportunities'
 import { ringSection } from '../lib/studentActivity'
@@ -9,7 +10,8 @@ const filters = ['All','Direct Swap','Closes a Ring',...kinds] as const
 
 function SwapDetails({ intent }: { intent: Intent }) {
   return <>
-    <div className="card-head"><h2>{intent.userName}</h2><span className="tag">{swapKindLabel(intent.kind)}</span></div>
+    <div className="card-head"><AuthorLine name={intent.userName} program={intent.userProgram} faculty={intent.userFaculty} />
+      <span className="tag">{swapKindLabel(intent.kind)}</span></div>
     <div className="swap-split">
       <p><span>Offers</span><strong>{skillLabel(intent.offerSkill)}</strong></p>
       <p><span>Needs</span><strong>{skillLabel(intent.needSkill)}</strong></p>

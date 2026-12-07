@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { displayIdentity } from '../lib/authorIdentity'
 import { skillLabel, type Intent, type Ring } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 import { RingCoordination } from './RingCoordination'
@@ -57,7 +58,8 @@ export function RingCard({ ring, demo, userId }: { ring: Ring; demo: Demo; userI
     <div className="card-head"><h2>{members.length}-way Swap Ring</h2><span className={'tag status-' + ring.status}>{ring.status}</span></div>
     <Diagram members={members} />
     <h3>{accepted}/{members.length} accepted</h3>
-    <ul>{ring.members.map((m, i) => <li className="pair" key={m.intentId}><span>{members[i].userName}</span>
+    <ul>{ring.members.map((m, i) => <li className="pair" key={m.intentId}><span>{members[i].userName}
+        <span className="meta member-program">{displayIdentity(members[i].userName,members[i].userProgram,members[i].userFaculty).program ?? 'AIUB student'}</span></span>
       <span>{m.completed ? 'Help done' : m.accepted ? 'Accepted' : 'Pending'}</span></li>)}</ul>
     {mine && ring.status === 'proposed' && !mine.accepted && <button className="action" disabled={!demo.writable} onClick={() => void demo.dispatch({ type: 'accept', ringId: ring.id, userId })}>Accept My Role in Ring</button>}
     {mine && ring.status === 'locked' && <button className="action" disabled={!demo.writable || mine.completed}

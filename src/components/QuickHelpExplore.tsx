@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
+import { displayIdentity, identityLine } from '../lib/authorIdentity'
 import { formatDhaka } from '../lib/dhakaTime'
 import { activityLink, exploreLink } from '../lib/navigation'
 import type { QuickHelpRequestView, QuickHelpSummary } from '../lib/quickHelpContract'
 import { skillLabel } from '../lib/skillExchange'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
+import { AuthorLine } from './AuthorLine'
 import { QuickHelpAvailabilityForm } from './QuickHelpForms'
 import { QuickHelpArchive, QuickHelpSessionPanel, quickHelpSessionLabels } from './QuickHelpSessionPanel'
 
@@ -29,7 +31,8 @@ export function QuickHelpFeedback({ connection }: { connection: QuickHelpConnect
 function HelpDetails({ request }: { request: QuickHelpSummary }) {
   return <>
     <p><b>{skillLabel(request.topic)}</b>{request.courseCode && ' · ' + request.courseCode}</p>
-    <p className="meta">{request.requesterName} · {request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}</p>
+    <AuthorLine name={request.requesterName} program={request.requesterProgram} faculty={request.requesterFaculty} />
+    <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}</p>
     <p className="meta">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time</p>
   </>
 }
@@ -63,10 +66,12 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
     {own && request.status === 'open' && <>
       <h3>Suggested helpers</h3>
       {request.recommendations.length ? <ul className="help-list">{request.recommendations.map(helper => <li key={helper.id}>
-        <b>{helper.name}</b><p className="meta">{helper.reasons.join(' · ')}</p>
+        <b>{helper.name}</b><p className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</p>
+        <p className="meta">{helper.reasons.join(' · ')}</p>
       </li>)}</ul> : <p>No helpers match this topic and time yet.</p>}
     </>}
-    {claim && <p>Helper <b>{claim.helperName}</b></p>}
+    {claim && <p>Helper <b>{claim.helperName}</b>
+      <span className="meta"> · {identityLine(displayIdentity(claim.helperName,claim.helperProgram,claim.helperFaculty))}</span></p>}
     {claim?.status === 'pending' && own && <>
       <button className="action" disabled={!connection.writable || request.status === 'expired'}
         onClick={() => void connection.dispatch({ ...target, type: 'acceptClaim', claimId: claim.id })}>Accept helper</button>

@@ -1,3 +1,4 @@
+import { personaIdentityFor } from './authorIdentity.js'
 import { communityLimits, communityStatus, isOpenPost, type CommunityCommand, type CommunityPostSummary, type CommunityReply, type CommunitySnapshot, type CommunityThread } from './communityContract.js'
 import { communityCommand } from './communityInput.js'
 
@@ -6,7 +7,7 @@ type GuestReply = {
 }
 type GuestPost = {
   id: string; type: 'question' | 'discussion'; title: string; description: string; category: CommunityPostSummary['category'];
-  courseCode: string | null; authorName: string; createdAt: string; lastActivityAt: string; edited: boolean; closed: boolean;
+  courseName: string | null; courseCode: string | null; authorName: string; createdAt: string; lastActivityAt: string; edited: boolean; closed: boolean;
   helpfulBy: string[]; replies: GuestReply[]; reports: { actor: string; reason: string; createdAt: string }[]
 }
 export type GuestCommunityState = { posts: GuestPost[] }
@@ -14,12 +15,18 @@ export type GuestCommunityView = { kind: 'feed' | 'detail' | 'activity'; postId?
 
 export const emptyGuestCommunity = (): GuestCommunityState => ({ posts: [] })
 const iso = (time: number) => new Date(time).toISOString()
+
+function personaIdentityForAsFields(authorName: string) {
+  const identity = personaIdentityFor(authorName)
+  return { authorProgram: identity.program, authorFaculty: identity.faculty }
+}
 const excerpt = (text: string) => text.length <= communityLimits.excerpt ? text : text.slice(0, communityLimits.excerpt - 1).trimEnd() + '…'
 
 function summary(post: GuestPost, actor: string): CommunityPostSummary {
   return {
-    id: post.id, type: post.type, title: post.title, category: post.category, courseCode: post.courseCode,
-    excerpt: excerpt(post.description), authorName: post.authorName, status: communityStatus(post.type, post.closed),
+    id: post.id, type: post.type, title: post.title, category: post.category, courseName: post.courseName, courseCode: post.courseCode,
+    excerpt: excerpt(post.description), authorName: post.authorName, ...personaIdentityForAsFields(post.authorName),
+    status: communityStatus(post.type, post.closed),
     replyCount: post.replies.length, helpfulCount: post.helpfulBy.length, createdAt: post.createdAt,
     lastActivityAt: post.lastActivityAt, edited: post.edited, own: post.authorName === actor,
     replied: post.replies.some(reply => reply.authorName === actor),
@@ -28,7 +35,8 @@ function summary(post: GuestPost, actor: string): CommunityPostSummary {
 
 function thread(post: GuestPost, actor: string): CommunityThread {
   const replies: CommunityReply[] = post.replies.map(reply => ({
-    id: reply.id, authorName: reply.authorName, text: reply.text, createdAt: reply.createdAt,
+    id: reply.id, authorName: reply.authorName, ...personaIdentityForAsFields(reply.authorName),
+    text: reply.text, createdAt: reply.createdAt,
     helpfulCount: reply.helpfulBy.length, viewerHelpful: reply.helpfulBy.includes(actor), accepted: reply.accepted,
     own: reply.authorName === actor,
   }))

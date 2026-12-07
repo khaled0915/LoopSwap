@@ -34,12 +34,12 @@ export async function writeCommunity(db: PoolClient, userId: string, requestId: 
   }
 
   if (command.type === 'createPost') {
-    const { type,title,description,category,courseCode } = command.post
+    const { type,title,description,category,courseName,courseCode } = command.post
     await limit(db,'posts',actorKey,communityLimits.postsPerHour)
     const { rowCount } = await db.query(`
-      insert into loopswap.community_posts(workspace_id,id,author_id,post_type,title,description,category,course_code)
-      values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`,
-    [...postKey,userId,type,title,description,category,courseCode])
+      insert into loopswap.community_posts(workspace_id,id,author_id,post_type,title,description,category,course_name,course_code)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing`,
+    [...postKey,userId,type,title,description,category,courseName,courseCode])
     if (!rowCount) throw new ApiError(409,'This post ID has already been used.')
     return
   }
@@ -65,9 +65,9 @@ export async function writeCommunity(db: PoolClient, userId: string, requestId: 
 
   switch (command.type) {
     case 'editPost': {
-      const { title,description,category,courseCode } = command.post
-      await db.query(`update loopswap.community_posts set title=$3,description=$4,category=$5,course_code=$6,edited_at=now()
-        where workspace_id=$1 and id=$2`, [...postKey,title,description,category,courseCode])
+      const { title,description,category,courseName,courseCode } = command.post
+      await db.query(`update loopswap.community_posts set title=$3,description=$4,category=$5,course_name=$6,course_code=$7,edited_at=now()
+        where workspace_id=$1 and id=$2`, [...postKey,title,description,category,courseName,courseCode])
       return
     }
     case 'deletePost':

@@ -4,6 +4,7 @@ import { communityCategories, type CommunityPostSummary, type CommunityPostType,
 import { formatDhaka } from '../lib/dhakaTime'
 import { exploreLink, type CommunitySection } from '../lib/navigation'
 import { useCommunity } from '../lib/useCommunity'
+import { AuthorLine } from './AuthorLine'
 import { LoadingScreen } from './DemoFeedback'
 import { CommunityPostForm } from './CommunityPostForm'
 import { CommunityThread } from './CommunityThread'
@@ -23,7 +24,8 @@ function CommunityFeedback({ connection }: { connection: ReturnType<typeof useCo
 function PostCard({ post, activity = false }: { post: CommunityPostSummary; activity?: boolean }) {
   return <article className="surface community-card">
     <div className="card-head"><h2>{post.title}</h2><span className={'tag community-tag status-' + post.status}>{post.status}</span></div>
-    <p className="meta">{post.authorName} · {post.type} · {post.category}{post.courseCode ? ' · ' + post.courseCode : ''}</p>
+    <AuthorLine name={post.authorName} program={post.authorProgram} faculty={post.authorFaculty} />
+    <p className="meta">{post.type} · {post.category}{post.courseName ? ' · ' + post.courseName : ''}{post.courseCode ? ' · ' + post.courseCode : ''}</p>
     <p>{post.excerpt}</p>
     <p className="meta">{post.replyCount} replies · {post.helpfulCount} helpful · {formatDhaka(post.createdAt)}{post.edited ? ' · edited' : ''}</p>
     {activity && <p className="meta">{post.own ? 'Your post' : 'You replied'} · {post.replied ? 'You have replied' : 'No reply from you'}</p>}

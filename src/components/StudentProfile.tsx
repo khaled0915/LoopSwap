@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { formatDhaka } from '../lib/dhakaTime'
 import { exploreLink } from '../lib/navigation'
 import { emptyProfileDetails, initials, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
+import { ProgramSelect } from './ProgramSelect'
 import type { QuickHelpAvailability } from '../lib/quickHelpContract'
 import type { activityCounts } from '../lib/studentActivity'
 import { skillLabel } from '../lib/skillExchange'
@@ -30,8 +31,8 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
       {editing && save ? <ProfileForm profile={profile} save={save} writable={writable} fixedName={showcase} close={() => setEditing(false)} /> : <>
         <dl className="profile-details">
           {details.studentId && <><dt>Student ID</dt><dd>{details.studentId}</dd></>}
-          <dt>Department</dt><dd>{details.department || 'Not added'}</dd>
-          <dt>Batch</dt><dd>{details.batch || 'Not added'}</dd>
+          <dt>Academic program</dt><dd>{details.program || 'Not added'}</dd>
+          <dt>Faculty</dt><dd>{details.faculty || 'Not added'}</dd>
           <dt>Availability preference</dt><dd>{details.availability || 'Not added'}</dd>
           <dt>Meeting preference</dt><dd>{preferences[details.meetingPreference]}</dd>
           {listFields.map(([key,label]) => <div key={key}><dt>{label}</dt><dd>{details[key].join(', ') || 'Not added'}</dd></div>)}
@@ -64,14 +65,20 @@ function ProfileForm({ profile, save, writable, fixedName, close }: {
   profile: Student; save: (change: ProfileUpdate) => Promise<boolean>; writable: boolean; fixedName: boolean; close: () => void
 }) {
   const details = profile.details ?? emptyProfileDetails
+  const [program, setProgram] = useState(details.program)
+  const [programError, setProgramError] = useState('')
   return <form className="profile-form" onSubmit={async e => {
     e.preventDefault()
+    if (!program) {
+      setProgramError('Choose your faculty and academic program.')
+      return
+    }
     const data = new FormData(e.currentTarget)
     const field = (key: string) => String(data.get(key) ?? '').trim()
     const tags = (key: string) => field(key).split(',').map(value => value.trim()).filter(Boolean)
     const meeting = field('meetingPreference')
     if (await save({ type: 'updateProfile', name: field('name'), details: {
-      studentId: field('studentId'), department: field('department'), batch: field('batch'), availability: field('availability'),
+      studentId: field('studentId'), department: '', faculty: '', program, availability: field('availability'),
       teachSkills: tags('teachSkills'), learnSkills: tags('learnSkills'), courses: tags('courses'), helpTopics: tags('helpTopics'),
       meetingPreference: meeting === 'campus' || meeting === 'online' ? meeting : 'either',
       showOnLeaderboard: data.get('showOnLeaderboard') === 'on',
@@ -79,10 +86,9 @@ function ProfileForm({ profile, save, writable, fixedName, close }: {
   }}>
     <label>Display name<input name="name" required minLength={2} maxLength={40} readOnly={fixedName} defaultValue={profile.name} /></label>
     <label>Student ID (optional)<input name="studentId" maxLength={32} defaultValue={details.studentId} /></label>
-    <div className="form-grid">
-      <label>Department<input name="department" maxLength={64} defaultValue={details.department} /></label>
-      <label>Batch<input name="batch" maxLength={32} defaultValue={details.batch} /></label>
-    </div>
+    <ProgramSelect value={program} required disabled={!writable}
+      onChange={entry => { setProgram(entry?.name ?? ''); setProgramError('') }} />
+    {programError && <p role="alert">{programError}</p>}
     <p className="meta">Separate skills, courses, and subjects with commas. Use up to 12 entries in each list.</p>
     {listFields.map(([key,label]) => <label key={key}>{label}<input name={key} maxLength={600} defaultValue={details[key].join(', ')} /></label>)}
     <label>Availability preference<input name="availability" maxLength={120} defaultValue={details.availability} /></label>

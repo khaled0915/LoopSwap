@@ -3,7 +3,9 @@ import type { Profile } from './skillExchange.js'
 export type ProfileDetails = {
   studentId: string
   department: string
-  batch: string
+  batch?: string
+  faculty: string
+  program: string
   teachSkills: string[]
   learnSkills: string[]
   courses: string[]
@@ -17,7 +19,7 @@ export type ProfileUpdate = { type: 'updateProfile'; name: string; details: Prof
 export type StudentProfile = Profile & { details?: ProfileDetails }
 
 export const emptyProfileDetails: ProfileDetails = {
-  studentId: '', department: '', batch: '', teachSkills: [], learnSkills: [], courses: [], helpTopics: [],
+  studentId: '', department: '', faculty: '', program: '', teachSkills: [], learnSkills: [], courses: [], helpTopics: [],
   availability: '', meetingPreference: 'either', showOnLeaderboard: true,
 }
 
