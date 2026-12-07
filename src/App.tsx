@@ -68,6 +68,7 @@ function Campus({ session, enterDemo }: { session: Session; enterDemo: () => voi
   }}>Sign out</button>{signOutError && <p role="alert">{signOutError}</p>}</>
   const tryDemo = <button className="secondary" onClick={enterDemo}>Try Demo</button>
   if (campus.profile) return <Workspace key={campus.profile.id} demo={campus} profile={campus.profile} help={help}
+    communityToken={session.access_token}
     helpActor={campus.profile.id} studentVerified={!!session.user.email_confirmed_at && isStudentEmail(session.user.email)}
     saveProfile={change => campus.dispatch(change)}
     identity={<a className="avatar" href="#profile" aria-label="Open profile">{initials(campus.profile.name)}</a>}

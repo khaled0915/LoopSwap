@@ -1,31 +1,36 @@
 import { useSyncExternalStore } from 'react'
 
-export type Service = 'exchange' | 'quick-help'
+export type Service = 'exchange' | 'quick-help' | 'community'
 export const exchangeSections = ['posts','invitations','rings','history'] as const
 export const helpSections = ['requests','helping','sessions','history'] as const
+export const communitySections = ['posts','replies'] as const
 export type ExchangeSection = typeof exchangeSections[number]
 export type HelpSection = typeof helpSections[number]
+export type CommunitySection = typeof communitySections[number]
+export type ActivitySection = ExchangeSection | HelpSection | CommunitySection
 export type Route = { page: 'home' | 'profile' | 'engine' | 'attention' | 'leaderboard' } |
   { page: 'create' | 'explore'; service?: Service; item?: string } |
-  { page: 'activity'; service: Service; section: ExchangeSection | HelpSection; item?: string }
+  { page: 'activity'; service: Service; section: ActivitySection; item?: string }
 
 export const homeLink = '#home'
-export const createLink = (service: Service) => `#create/${service}`
+export const createLink = (service: Service, item?: string) => `#create/${service}${item ? '/' + item : ''}`
 export const exploreLink = (service: Service, item?: string) => `#explore/${service}${item ? '/' + item : ''}`
-export const activityLink = (service: Service, section: ExchangeSection | HelpSection, item?: string) =>
+export const activityLink = (service: Service, section: ActivitySection, item?: string) =>
   `#activity/${service}/${section}${item ? '/' + item : ''}`
 
 export function parseRoute(hash: string): Route {
   const [page, mode, section, item] = hash.slice(1).split('/')
-  const service = mode === 'quick-help' ? 'quick-help' : 'exchange'
+  const service = mode === 'community' ? 'community' : mode === 'quick-help' ? 'quick-help' : 'exchange'
   if (page === 'rings') return { page: 'create', service: 'exchange' }
   if (page === 'post') return { page: 'create' }
-  if (page === 'create') return { page, service: mode ? service : undefined }
+  if (page === 'create') return { page, service: mode ? service : undefined, item: service === 'community' ? section : undefined }
   if (page === 'explore') return { page, service, item: section }
   if (page === 'activity') {
     const selected = service === 'quick-help'
       ? helpSections.find(value => value === section) ?? 'requests'
-      : exchangeSections.find(value => value === section) ?? 'rings'
+      : service === 'community'
+        ? communitySections.find(value => value === section) ?? 'posts'
+        : exchangeSections.find(value => value === section) ?? 'rings'
     return { page, service, section: selected, item }
   }
   if (page === 'profile' || page === 'engine' || page === 'attention' || page === 'leaderboard') return { page }

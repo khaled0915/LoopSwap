@@ -2,7 +2,7 @@ export function CreateGuide() {
   return <>
     <section className="home-section" aria-labelledby="create-start">
       <h2 id="create-start">Choose how you want to learn</h2>
-      <p>Tap <b>Skill Exchange</b> or <b>Quick Help</b> above. Nothing is posted until you submit the form, and an unfinished draft stays on this device.</p>
+      <p>Tap <b>Skill Exchange</b>, <b>Quick Help</b>, or a <b>Community Board</b> option above. Nothing is posted until you submit the form, and an unfinished draft stays on this device.</p>
     </section>
     <section className="surface">
       <h2>Skill Exchange</h2>

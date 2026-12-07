@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { activityLink, createLink, exploreLink, useRoute } from '../lib/navigation'
+import { activityLink, createLink, exploreLink, useRoute, type CommunitySection } from '../lib/navigation'
 import { emptyProfileDetails, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
+import type { CommunityThread } from '../lib/communityContract'
 import type { QuickHelpDraft } from '../lib/quickHelpContract'
 import { defaultDraft, type Draft, type Intent } from '../lib/skillExchange'
 import { activityCounts, ongoingActivity, personalHelp, personalRings } from '../lib/studentActivity'
@@ -19,16 +20,17 @@ import { Leaderboard } from './Leaderboard'
 import { ActivityLinks, Home } from './Home'
 import { Post } from './Post'
 import { QuickHelpExplore, QuickHelpFeedback } from './QuickHelpExplore'
-import { defaultHelpDraft, QuickHelpPost } from './QuickHelpForms'
+import { defaultHelpDraft, QuickHelpPost, type HelpFormDraft } from './QuickHelpForms'
 import { QuickHelpDemoTools } from './QuickHelpPage'
+import { CommunityPage } from './CommunityPage'
 import { RequestModePicker } from './RequestModePicker'
 import { StudentProfile } from './StudentProfile'
 
 const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
   engine: 'Engine & Demo', attention: 'Needs attention', leaderboard: 'Leaderboard' } as const
 
-export function Workspace({ demo, profile, identity, help, helpActor, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
-  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; modeActions?: ReactNode;
+export function Workspace({ demo, profile, identity, help, helpActor, communityToken, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
+  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; communityToken?: string; modeActions?: ReactNode;
   profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; studentVerified?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
 }) {
   const { route,hash } = useRoute()
@@ -37,6 +39,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
     saved.offerSkill === 'Docker' && saved.needSkill === 'Figma' ? { ...saved, offerSkill: '', needSkill: '' } : saved)
   const quick = useDeviceDraft(scope,'quick-help',defaultHelpDraft)
   const [pendingPrefill,setPendingPrefill] = useState<Draft>()
+  const [pendingHelp,setPendingHelp] = useState<HelpFormDraft>()
   const active = useRef(false)
   const personal = personalHelp(help.snapshot?.requests ?? [],helpActor)
   const rings = personalRings(demo.exchange,profile.id)
@@ -63,6 +66,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
     document.title = labels[page] + ' · LoopSwap AIUB'
     window.scrollTo(0,0)
     setPendingPrefill(undefined)
+    setPendingHelp(undefined)
   },[hash,page])
   useEffect(() => { if (swapSaved) swap.clear(swap.id) },[swap,swapSaved])
   useEffect(() => { if (helpSaved) quick.clear(quick.id) },[quick,helpSaved])
@@ -71,6 +75,19 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
     swap.update(next)
     setPendingPrefill(undefined)
     location.hash = createLink('exchange')
+  }
+  function applyHelp(next: HelpFormDraft) {
+    quick.clear()
+    quick.update(next)
+    setPendingHelp(undefined)
+    location.hash = createLink('quick-help')
+  }
+  function fillHelp(post: CommunityThread) {
+    if (help.busy || (quick.attempted && help.readError)) return
+    const next: HelpFormDraft = { ...defaultHelpDraft, title: post.title, description: post.description,
+      topic: post.category, courseCode: post.courseCode ?? '' }
+    if (quick.edited) setPendingHelp(next)
+    else applyHelp(next)
   }
   async function submitSwap(post: Intent) {
     if (!demo.writable || swapSaved) return
@@ -88,14 +105,19 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
     if (active.current && location.hash === hash) location.hash = activityLink('quick-help','requests',quick.id)
   }
 
+  const community = service === 'community' && (page === 'create' || page === 'explore' || page === 'activity')
+    ? <CommunityPage key={hash} scope={scope} persona={helpActor} token={communityToken} page={page} item={item}
+      section={page === 'activity' ? route.section as CommunitySection : undefined} fillHelp={fillHelp} />
+    : null
+
   return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length}>
     <main aria-label={labels[page]}>
       <div className="mode-bar"><span>{demo.guest ? 'Judge demo' : demo.canRunDemo ? 'Showcase sandbox' : 'Campus Skill Exchange'}</span>{modeActions}</div>
       {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}
       {showHelpFeedback && <QuickHelpFeedback connection={help} />}
       {page !== 'home' && page !== 'engine' && page !== 'leaderboard' && <h1>{labels[page]}</h1>}
-      {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} choose={mode => {
-        location.hash = page === 'create' ? createLink(mode) : exploreLink(mode)
+      {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} page={page} item={item} choose={(mode,type) => {
+        location.hash = page === 'create' ? createLink(mode,type) : exploreLink(mode)
       }} />}
       {page === 'home' && <Home name={profile.name} counts={counts} activities={ongoing} help={help}
         swaps={suggestions}
@@ -115,6 +137,13 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
           <button onClick={() => { swap.clear(); fill(pendingPrefill) }}>Discard and prepare swap</button>
           <button onClick={() => setPendingPrefill(undefined)}>Keep browsing</button></div>
       </section>}
+      {pendingHelp && service === 'community' && <section className="notice" role="alert">
+        <h2>Replace your Quick Help draft?</h2><p>You already have a Quick Help request in progress.</p>
+        <div className="chips"><a className="secondary" href={createLink('quick-help')}>Open my draft</a>
+          <button type="button" disabled={help.busy || (quick.attempted && !!help.readError)} onClick={() => applyHelp(pendingHelp)}>Replace draft</button>
+          <button type="button" onClick={() => setPendingHelp(undefined)}>Keep browsing</button></div>
+      </section>}
+      {page === 'explore' && service === 'community' && community}
       {page === 'explore' && service === 'quick-help' && <>
         {resetHelp && <QuickHelpDemoTools connection={help} reset={resetHelp} />}
         {!help.ready && !help.readError && <LoadingScreen label="Quick Help discovery" />}
@@ -126,13 +155,14 @@ export function Workspace({ demo, profile, identity, help, helpActor, modeAction
         <Post demo={demo} profile={profile} id={swap.id} draft={swap.value} submit={submitSwap}
           update={value => { if (draftEditable) swap.update(value) }} discard={swap.edited ? () => swap.clear() : undefined} />
       </>}
+      {page === 'create' && service === 'community' && community}
       {page === 'create' && service === 'quick-help' && <>
         {!quick.persistent && <p className="notice" role="status">Browser storage is unavailable. Keep this tab open to retain your draft.</p>}
         <QuickHelpPost connection={help} draft={quick.value} submit={submitHelp}
           update={value => { if (helpEditable) quick.update(value) }} discard={quick.edited ? () => quick.clear() : undefined} />
       </>}
       {page === 'activity' && <Activity route={route} demo={demo} profile={profile} help={help} rings={rings}
-        requests={personal} helpActor={helpActor} />}
+        requests={personal} helpActor={helpActor} community={community} />}
       {page === 'leaderboard' && <Leaderboard guest={demo.guest} viewerId={profile.id} exchange={demo.exchange}
         requests={help.snapshot?.requests ?? []} demoHelp={demo.guest && help.demoState ? help.demoState.requests.flatMap(request =>
           request.session?.status === 'resolved' && request.claim?.status === 'accepted'

@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Check, Flag, ThumbsUp } from 'lucide-react'
+import { isOpenPost, type CommunityReply, type CommunityThread as Thread } from '../lib/communityContract'
+import { communityCommand } from '../lib/communityInput'
+import { formatDhaka } from '../lib/dhakaTime'
+import { exploreLink } from '../lib/navigation'
+import { uuid } from '../lib/skillExchange'
+import type { CommunityConnection } from '../lib/useCommunity'
+import { CommunityEditForm } from './CommunityPostForm'
+
+function ReplyForm({ postId, replies, connection }: { postId: string; replies: CommunityReply[]; connection: CommunityConnection }) {
+  const [text,setText] = useState('')
+  const [error,setError] = useState('')
+  const replyId = useRef(uuid())
+  useEffect(() => {
+    if (!replies.some(reply => reply.own && reply.id === replyId.current)) return
+    setText('')
+    replyId.current = uuid()
+  },[replies])
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const command = communityCommand({ type: 'addReply', postId, replyId: replyId.current, text })
+      if (await connection.dispatch(command)) {
+        setText('')
+        replyId.current = uuid()
+      }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Enter a valid reply.') }
+  }
+  return <form className="surface" onSubmit={submit}>
+    <label>Write a reply<textarea required rows={3} value={text} maxLength={1000}
+      disabled={connection.busy || !!connection.readError} onChange={e => setText(e.target.value)} /></label>
+    {error && <p role="alert">{error}</p>}
+    <button className="action community-action" disabled={!connection.writable || text.trim().length < 2}>Post reply</button>
+  </form>
+}
+
+function ReportForm({ postId, connection, done }: { postId: string; connection: CommunityConnection; done: () => void }) {
+  const [reason,setReason] = useState('')
+  const [error,setError] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    try {
+      const command = communityCommand({ type: 'reportPost', postId, reason })
+      if (await connection.dispatch(command)) done()
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Enter a valid report reason.') }
+  }
+  return <form className="coordination-panel" onSubmit={submit}>
+    <label>Reason for private report<textarea required rows={2} minLength={5} maxLength={300} value={reason}
+      onChange={e => { setReason(e.target.value); setError('') }} /></label>
+    {error && <p role="alert">{error}</p>}
+    <button className="secondary" disabled={!connection.writable || reason.trim().length < 5}>Submit private report</button>
+  </form>
+}
+
+function ReplyCard({ reply, thread, connection }: { reply: CommunityReply; thread: Thread; connection: CommunityConnection }) {
+  const [confirmDelete,setConfirmDelete] = useState(false)
+  const open = isOpenPost(thread.status)
+  const canAccept = thread.own && thread.type === 'question' && open && !reply.own && !thread.replies.some(item => item.accepted)
+  return <article className={'surface reply-card' + (reply.accepted ? ' accepted-reply' : '')}>
+    <div className="card-head"><h3>{reply.authorName}</h3>{reply.accepted && <span className="tag status-resolved"><Check size={12} /> Accepted</span>}</div>
+    <p className="community-text">{reply.text}</p>
+    <p className="meta">{formatDhaka(reply.createdAt)}</p>
+    <div className="chips">
+      <button type="button" aria-pressed={reply.viewerHelpful} disabled={!connection.writable} onClick={() => void connection.dispatch({
+        type: 'setHelpful', postId: thread.id, replyId: reply.id, helpful: !reply.viewerHelpful,
+      })}><ThumbsUp size={14} aria-hidden="true" /> Helpful ({reply.helpfulCount})</button>
+      {canAccept && <button type="button" disabled={!connection.writable} onClick={() => void connection.dispatch({
+        type: 'acceptReply', postId: thread.id, replyId: reply.id,
+      })}>Accept reply</button>}
+      {reply.own && !reply.accepted && <button type="button" disabled={!connection.writable} onClick={() => setConfirmDelete(true)}>Delete</button>}
+    </div>
+    {confirmDelete && <div className="notice"><p>Delete this reply?</p>
+      <button className="secondary" disabled={!connection.writable} onClick={async () => {
+        if (await connection.dispatch({ type: 'deleteReply', postId: thread.id, replyId: reply.id })) setConfirmDelete(false)
+      }}>Confirm delete</button>
+      <button className="secondary" onClick={() => setConfirmDelete(false)}>Keep reply</button>
+    </div>}
+  </article>
+}
+
+export function CommunityThread({ thread, connection, fillHelp }: {
+  thread: Thread; connection: CommunityConnection; fillHelp: (post: Thread) => void
+}) {
+  const [editing,setEditing] = useState(false)
+  const [confirmDelete,setConfirmDelete] = useState(false)
+  const [reporting,setReporting] = useState(false)
+  const open = isOpenPost(thread.status)
+  const target = { postId: thread.id }
+  if (editing) return <CommunityEditForm post={thread} connection={connection} done={() => setEditing(false)} cancel={() => setEditing(false)} />
+  return <>
+    <a className="secondary back-link" href={exploreLink('community')}>Back to Community Board</a>
+    <article className="surface community-thread">
+      <div className="card-head"><h2>{thread.title}</h2><span className={'tag community-tag status-' + thread.status}>{thread.status}</span></div>
+      <p className="meta">{thread.authorName} · {thread.type} · {thread.category}{thread.courseCode ? ' · ' + thread.courseCode : ''}</p>
+      <p className="meta">{formatDhaka(thread.createdAt)}{thread.edited ? ' · edited' : ''} · {thread.replyCount} replies</p>
+      <p className="community-text">{thread.description}</p>
+      <div className="chips">
+        <button type="button" aria-pressed={thread.viewerHelpful} disabled={!connection.writable} onClick={() => void connection.dispatch({
+          ...target, type: 'setHelpful', replyId: null, helpful: !thread.viewerHelpful,
+        })}><ThumbsUp size={14} aria-hidden="true" /> Helpful ({thread.helpfulCount})</button>
+        {thread.own && open && <button type="button" disabled={!connection.writable}
+          onClick={() => void connection.dispatch({ ...target, type: 'closePost' })}>{thread.type === 'question' ? 'Close question' : 'Close discussion'}</button>}
+        {thread.own && !open && <button type="button" disabled={!connection.writable}
+          onClick={() => void connection.dispatch({ ...target, type: 'reopenPost' })}>Reopen</button>}
+        {thread.own && <button type="button" disabled={!connection.writable} onClick={() => setEditing(true)}>Edit</button>}
+        {thread.own && <button type="button" disabled={!connection.writable} onClick={() => setConfirmDelete(true)}>Delete</button>}
+        {!thread.own && !thread.viewerReported && <button type="button" onClick={() => setReporting(value => !value)}>
+          <Flag size={14} aria-hidden="true" /> Report</button>}
+      </div>
+      {thread.own && thread.type === 'question' && open && <button className="secondary" type="button" onClick={() => fillHelp(thread)}>Get Direct Help</button>}
+      {thread.viewerReported && <p className="meta" role="status">Report submitted privately.</p>}
+      {reporting && <ReportForm postId={thread.id} connection={connection} done={() => setReporting(false)} />}
+      {confirmDelete && <div className="notice" role="alert"><p>Delete this community post and its replies?</p>
+        <button className="secondary" disabled={!connection.writable} onClick={async () => {
+          if (await connection.dispatch({ ...target, type: 'deletePost' }) && location.hash === exploreLink('community',thread.id)) location.hash = exploreLink('community')
+        }}>Confirm delete</button>
+        <button className="secondary" onClick={() => setConfirmDelete(false)}>Keep post</button>
+      </div>}
+    </article>
+    <h2>Replies ({thread.replyCount})</h2>
+    {thread.replies.map(reply => <ReplyCard key={reply.id} reply={reply} thread={thread} connection={connection} />)}
+    {!thread.replies.length && <p className="meta">No replies yet.</p>}
+    {open ? <ReplyForm postId={thread.id} replies={thread.replies} connection={connection} /> : <p className="notice">This {thread.type} is closed. Replies are unavailable.</p>}
+  </>
+}

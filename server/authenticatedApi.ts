@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type User } from '@supabase/supabase-js'
 import { Pool, type PoolClient } from 'pg'
 import { ExchangeRuleError } from '../src/lib/skillExchange.js'
 import { ApiError, id, object } from './exchangeInput.js'
@@ -11,8 +11,8 @@ export type ApiEnv = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL
 type Operations = {
   name: string
   connectionError: string
-  read: (db: PoolClient, userId: string, request?: Request) => Promise<unknown>
-  write: (db: PoolClient, userId: string, requestId: string, command: unknown) => Promise<void>
+  read: (db: PoolClient, userId: string, request: Request, user: User) => Promise<unknown>
+  write: (db: PoolClient, userId: string, requestId: string, command: unknown, user: User) => Promise<void>
 }
 
 async function bodyOf(request: Request) {
@@ -61,7 +61,7 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
     const { data, error } = await authClient.auth.getUser(token)
     if (error && (!error.status || error.status >= 500)) throw new ApiError(503,'Could not reach the sign-in service.')
     if (error || !data.user) throw new ApiError(401,'Your session expired. Sign in again.')
-    return data.user.id
+    return data.user
   }
 
   return async function handler(request: Request, response: ServerResponse) {
@@ -79,8 +79,8 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
       try {
         await db.query(write ? 'begin' : 'begin isolation level repeatable read read only')
         await db.query("set local statement_timeout = '5s'")
-        if (write) await operations.write(db,actor,id(write.requestId),write.command)
-        const snapshot = await operations.read(db,actor,request)
+        if (write) await operations.write(db,actor.id,id(write.requestId),write.command,actor)
+        const snapshot = await operations.read(db,actor.id,request,actor)
         await db.query('commit')
         response.end(JSON.stringify(snapshot))
       } catch (error) {
