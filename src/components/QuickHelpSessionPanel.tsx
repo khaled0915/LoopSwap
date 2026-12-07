@@ -22,6 +22,9 @@ const eventLabel: Record<QuickHelpEvent, string> = {
   resolved: 'Requester confirmed resolution',
   relayed: 'Helper handed off the request',
   cancelled: 'Requester cancelled the request',
+  fee_revision_proposed: 'Fee revision proposed, BDT',
+  fee_revision_confirmed: 'Fee revision confirmed, BDT',
+  fee_revision_declined: 'Fee revision declined, BDT',
 }
 
 function SessionHistory({ session }: { session: QuickHelpSession }) {
@@ -60,6 +63,45 @@ export function QuickHelpArchive({ record, requesterId, requesterName }: {
       name={id => id === requesterId ? requesterName : helperName} />
     <SessionHistory session={session} />
   </details>
+}
+
+function FeePanel({ request, connection, userId }: {
+  request: QuickHelpRequestView & { claim: NonNullable<QuickHelpRequestView['claim']> }
+  connection: QuickHelpConnection; userId: string
+}) {
+  const [editing,setEditing] = useState(false)
+  const [fee,setFee] = useState('')
+  const { claim } = request
+  if (claim.agreedFeeBdt === null) return null
+  const target = { helpRequestId: request.id, claimId: claim.id }
+  const pending = claim.feeRevisionBdt !== null
+  const mine = pending && claim.feeRevisionBy === userId
+  return <div className="coordination-panel">
+    <h3>Session fee</h3>
+    <p><b>৳{claim.agreedFeeBdt} BDT</b> agreed{claim.feeAgreedAt && ' · ' + formatDhaka(claim.feeAgreedAt)}</p>
+    <p className="meta">LoopSwap does not process payments. Students arrange payments directly between themselves.</p>
+    {pending && <p className="meta">{mine ? 'You proposed' : 'The other student proposed'} a revised fee of
+      <b> ৳{claim.feeRevisionBdt} BDT</b>{mine ? ' — waiting for confirmation.' : '.'}</p>}
+    {pending && !mine && <>
+      <button className="action" disabled={!connection.writable}
+        onClick={() => void connection.dispatch({ ...target, type: 'confirmFeeRevision' })}>Confirm revised fee</button>
+      <button className="secondary" disabled={!connection.writable}
+        onClick={() => void connection.dispatch({ ...target, type: 'declineFeeRevision' })}>Decline revision</button>
+    </>}
+    {!pending && !editing && request.session?.status !== 'resolved' && <button className="secondary" disabled={!connection.writable}
+      onClick={() => setEditing(true)}>Propose fee revision</button>}
+    {editing && <form onSubmit={async e => {
+      e.preventDefault()
+      const value = Number(fee)
+      if (!Number.isInteger(value) || value < 1 || value > 100000) return
+      if (await connection.dispatch({ ...target, type: 'proposeFeeRevision', feeBdt: value })) { setEditing(false); setFee('') }
+    }}>
+      <label>Revised session fee in BDT<input inputMode="numeric" pattern="[0-9]*" maxLength={6} required
+        value={fee} onChange={e => setFee(e.target.value)} /></label>
+      <button className="action" disabled={!connection.writable}>Send revision for confirmation</button>
+      <button className="secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>
+    </form>}
+  </div>
 }
 
 export function QuickHelpSessionPanel({ request, connection, userId, guest }: {
@@ -105,6 +147,7 @@ export function QuickHelpSessionPanel({ request, connection, userId, guest }: {
           onClick={() => void connection.dispatch({ ...target, type: 'requestMoreHelp' })}>Still need help</button>
       </>}
     </div>
+    <FeePanel request={request} connection={connection} userId={userId} />
     <ChatPanel title="Quick Help chat" messages={session.messages} writable={connection.writable}
       name={id => id === request.requesterId ? request.requesterName : claim.helperName}
       send={status === 'resolved' ? undefined : text => connection.dispatch({ ...target, type: 'sendMessage', text })} />

@@ -8,6 +8,7 @@ import { skillLabel } from '../lib/skillExchange'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { AuthorLine } from './AuthorLine'
 import { QuickHelpAvailabilityForm } from './QuickHelpForms'
+import { ClaimControl, HelperRecommendations, compensationLabel } from './QuickHelpMatching'
 import { QuickHelpArchive, QuickHelpSessionPanel, quickHelpSessionLabels } from './QuickHelpSessionPanel'
 
 const statusLabel: Record<QuickHelpRequestView['status'], string> = {
@@ -32,7 +33,8 @@ function HelpDetails({ request }: { request: QuickHelpSummary }) {
   return <>
     <p><b>{skillLabel(request.topic)}</b>{request.courseCode && ' · ' + request.courseCode}</p>
     <AuthorLine name={request.requesterName} program={request.requesterProgram} faculty={request.requesterFaculty} />
-    <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}</p>
+    <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}
+      {' · ' + compensationLabel[request.compensation]}{request.maxBudgetBdt !== null && ` · budget ৳${request.maxBudgetBdt}`}</p>
     <p className="meta">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time</p>
   </>
 }
@@ -65,13 +67,14 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
     </div>}
     {own && request.status === 'open' && <>
       <h3>Suggested helpers</h3>
-      {request.recommendations.length ? <ul className="help-list">{request.recommendations.map(helper => <li key={helper.id}>
-        <b>{helper.name}</b><p className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</p>
-        <p className="meta">{helper.reasons.join(' · ')}</p>
-      </li>)}</ul> : <p>No helpers match this topic and time yet.</p>}
+      <HelperRecommendations recommendations={request.recommendations} />
     </>}
     {claim && <p>Helper <b>{claim.helperName}</b>
       <span className="meta"> · {identityLine(displayIdentity(claim.helperName,claim.helperProgram,claim.helperFaculty))}</span></p>}
+    {claim?.proposedFeeBdt !== null && claim?.proposedFeeBdt !== undefined && claim.status === 'pending' &&
+      <p>Proposed session fee: <b>৳{claim.proposedFeeBdt} BDT</b></p>}
+    {claim?.status === 'pending' && own && claim.proposedFeeBdt === null &&
+      <p className="meta">Volunteer help — no fee.</p>}
     {claim?.status === 'pending' && own && <>
       <button className="action" disabled={!connection.writable || request.status === 'expired'}
         onClick={() => void connection.dispatch({ ...target, type: 'acceptClaim', claimId: claim.id })}>Accept helper</button>
@@ -141,9 +144,9 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
     {requests.map(request => <article key={request.id} className="surface help-card opportunity-card">
       <div className="card-head"><h2>{request.title}</h2><span className={'tag' + (request.urgency === 'urgent' ? ' status-cancelled' : '')}>{request.urgency === 'urgent' ? 'Urgent' : 'Open'}</span></div>
       <HelpDetails request={request} />
-      {request.canClaim ? <button className="action" disabled={!connection.writable} onClick={async () => {
-        if (await connection.dispatch({ type: 'claimRequest', helpRequestId: request.id })) location.hash = activityLink('quick-help','helping',request.id)
-      }}>Claim request</button> : <p className="meta">Your current helper availability does not qualify for this request.</p>}
+      {request.canClaim ? <ClaimControl request={request} connection={connection} claim={() => {
+        location.hash = activityLink('quick-help','helping',request.id)
+      }} /> : <p className="meta">Your current helper availability does not qualify for this request.</p>}
     </article>)}
     {!requests.length && <section className="surface">
       <h2>{item ? 'This request is no longer open' : 'No matching requests'}</h2>

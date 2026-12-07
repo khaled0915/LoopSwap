@@ -13,17 +13,38 @@ function instant(input: unknown) {
   return date.toISOString()
 }
 
+function feeBdt(input: unknown, label: string): number | null {
+  if (input === null || input === undefined || input === '') return null
+  const value = Number(input)
+  if (!Number.isInteger(value) || value < 1 || value > 100000) throw new ApiError(400,'Enter ' + label + ' between 1 and 100000 BDT.')
+  return value
+}
+
+function helperMode(input: unknown): 'volunteer' | 'paid' | 'both' {
+  if (input === 'volunteer' || input === 'paid' || input === 'both') return input
+  throw new ApiError(400,'Choose a helper compensation mode.')
+}
+
 function availability(input: Record<string, unknown>): QuickHelpAvailability {
   const { meetingMode } = input
   if (meetingMode !== 'online' && meetingMode !== 'campus') throw new ApiError(400,'Choose a meeting mode.')
   const availableFrom = instant(input.availableFrom)
   const availableUntil = instant(input.availableUntil)
   if (Date.parse(availableUntil) <= Date.parse(availableFrom)) throw new ApiError(400,'Choose a valid availability window.')
+  const mode = input.helpMode === undefined ? 'volunteer' : helperMode(input.helpMode)
+  const rate = feeBdt(input.defaultRateBdt, 'a default rate')
+  if (mode === 'volunteer' && rate !== null) throw new ApiError(400,'Volunteer help cannot have a default rate.')
   return {
     topic: text(input.topic,'a topic',48).toLowerCase(),
     courseCode: text(input.courseCode,'a course code',24,0).toUpperCase() || null,
     meetingMode, availableFrom, availableUntil,
+    helpMode: mode, defaultRateBdt: rate,
   }
+}
+
+function compensation(input: unknown): 'free' | 'paid' | 'either' {
+  if (input === 'free' || input === 'paid' || input === 'either') return input
+  throw new ApiError(400,'Choose a help preference.')
 }
 
 export function quickHelpCommand(input: unknown): QuickHelpCommand {
@@ -38,14 +59,28 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
     if (Date.parse(window.availableUntil) - Date.parse(window.availableFrom) < durationMins * 60_000) {
       throw new ApiError(400,'The availability window must fit the help duration.')
     }
+    const pref = request.compensation === undefined ? 'free' : compensation(request.compensation)
+    const budget = feeBdt(request.maxBudgetBdt, 'a maximum budget')
+    if (pref === 'free' && budget !== null) throw new ApiError(400,'Free help does not need a maximum budget.')
     return { type, helpRequestId: id(body.helpRequestId), request: {
-      ...window, urgency, durationMins,
+      ...window, urgency, durationMins, compensation: pref, maxBudgetBdt: budget,
       title: text(request.title,'a title',80),
       description: text(request.description,'a description',1500),
     } }
   }
   if (type === 'setAvailability') return { type, availability: availability(object(body.availability)) }
-  if (type === 'claimRequest' || type === 'cancelRequest') return { type, helpRequestId: id(body.helpRequestId) }
+  if (type === 'cancelRequest') return { type, helpRequestId: id(body.helpRequestId) }
+  if (type === 'claimRequest') {
+    return { type, helpRequestId: id(body.helpRequestId), proposedFeeBdt: feeBdt(body.proposedFeeBdt, 'a proposed fee') }
+  }
+  if (type === 'proposeFeeRevision') {
+    const fee = feeBdt(body.feeBdt, 'a revised fee')
+    if (fee === null) throw new ApiError(400,'Enter a revised fee.')
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId), feeBdt: fee }
+  }
+  if (type === 'confirmFeeRevision' || type === 'declineFeeRevision') {
+    return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }
+  }
   if (type === 'acceptClaim' || type === 'declineClaim') {
     return { type, helpRequestId: id(body.helpRequestId), claimId: id(body.claimId) }
   }

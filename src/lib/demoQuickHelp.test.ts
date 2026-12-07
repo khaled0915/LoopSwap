@@ -12,10 +12,10 @@ it('shares a guest handoff only after acceptance and keeps old chats with their 
   }
 
   expect(read('Khaled').recommendations.map(helper => helper.name)).toEqual(['Rafi','Nusrat'])
-  act('Rafi',{ type:'claimRequest',helpRequestId })
+  act('Rafi',{ type:'claimRequest',helpRequestId,proposedFeeBdt:null })
   const first = { helpRequestId,claimId:read('Rafi').claim!.id }
   expect(read('Rafi').description).toBeNull()
-  expect(() => act('Nusrat',{ type:'claimRequest',helpRequestId })).toThrow()
+  expect(() => act('Nusrat',{ type:'claimRequest',helpRequestId,proposedFeeBdt:null })).toThrow()
   act('Khaled',{ type:'acceptClaim',...first })
   act('Rafi',{ type:'sendMessage',...first,text:'Chat from the first session' })
   expect(() => act('Khaled',{ type:'relayHelp',...first,note:'Non-helper handoff' })).toThrow()
@@ -24,7 +24,7 @@ it('shares a guest handoff only after acceptance and keeps old chats with their 
   expect(read('Rafi').canClaim).toBe(false)
   expect(read('Rafi').pastSessions[0].session.messages[0].text).toBe('Chat from the first session')
 
-  act('Nusrat',{ type:'claimRequest',helpRequestId })
+  act('Nusrat',{ type:'claimRequest',helpRequestId,proposedFeeBdt:null })
   const second = { helpRequestId,claimId:read('Nusrat').claim!.id }
   expect(read('Nusrat').handoffNote).toBeNull()
   act('Khaled',{ type:'acceptClaim',...second })

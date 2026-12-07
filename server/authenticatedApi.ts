@@ -7,7 +7,7 @@ import { exchangeDatabaseConfig } from './supabaseTls.js'
 
 type Request = IncomingMessage & { body?: unknown }
 const maxBodyBytes = 8192
-export type ApiEnv = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY',string>>
+export type ApiEnv = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY' | 'GEMINI_API_KEY',string>>
 type Operations = {
   name: string
   connectionError: string

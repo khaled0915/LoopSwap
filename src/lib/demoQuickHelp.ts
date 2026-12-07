@@ -24,16 +24,24 @@ function create(id: string, requesterName: DemoPersona, request: QuickHelpDraft)
 
 export function seedQuickHelp(now = Date.now()): DemoQuickHelpState {
   const availability: QuickHelpAvailability = { topic: 'javascript', courseCode: 'CSE101', meetingMode: 'online',
-    availableFrom: iso(Math.floor(now / minute) * minute), availableUntil: iso(now + 7 * 24 * 60 * minute) }
+    availableFrom: iso(Math.floor(now / minute) * minute), availableUntil: iso(now + 7 * 24 * 60 * minute),
+    helpMode: 'volunteer', defaultRateBdt: null }
   const request: QuickHelpDraft = { ...availability, title: 'Why doesn’t my JavaScript click event fire?',
     description: 'The button renders, but its click handler never runs. I checked the selector and the browser console.',
-    urgency: 'normal', durationMins: 15 }
+    urgency: 'normal', durationMins: 15, compensation: 'either', maxBudgetBdt: 200 }
   return { requests: [create('00000000-0000-4000-8000-000000000001','Khaled',request)],
-    availability: { Rafi: [availability], Nusrat: [{ ...availability, courseCode: null }] } }
+    availability: { Rafi: [availability], Nusrat: [{ ...availability, courseCode: null, helpMode: 'both', defaultRateBdt: 150 }] } }
+}
+
+function compensationFits(helpMode: QuickHelpAvailability['helpMode'], compensation: QuickHelpDraft['compensation']) {
+  if (compensation === 'free') return helpMode === 'volunteer' || helpMode === 'both'
+  if (compensation === 'paid') return helpMode === 'paid' || helpMode === 'both'
+  return true
 }
 
 function sharedWindow(state: DemoQuickHelpState, request: DemoRequest, helper: DemoPersona, now: number) {
-  const offered = state.availability[helper]?.find(capability => sameCapability(capability,request))
+  const offered = state.availability[helper]?.find(capability =>
+    sameCapability(capability,request) && compensationFits(capability.helpMode,request.compensation))
   if (!offered) return null
   const start = Math.max(Date.parse(request.availableFrom),Date.parse(offered.availableFrom))
   const end = Math.min(Date.parse(request.availableUntil),Date.parse(offered.availableUntil))
@@ -70,7 +78,8 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
       if (sameCourse) reasons.push('Same course')
       const window = sharedWindow(state,request,name,now)!
       const overlap = Date.parse(window.availableUntil) - Math.max(now,Date.parse(window.availableFrom))
-      return [{ id: name, name, reasons, sameCourse, overlap }]
+      return [{ id: name, name, reasons, sameCourse, overlap, helpMode: capability?.helpMode ?? 'volunteer' as const,
+        defaultRateBdt: capability?.defaultRateBdt ?? null, semantic: false, explanation: null, tier: 'best' as const }]
     }).sort((a,b) => Number(b.sameCourse)-Number(a.sameCourse) || b.overlap-a.overlap || a.name.localeCompare(b.name)) : []
     requests.push({ ...preview, requesterId: request.requesterName, status, canClaim: claimable, relayed: !!handoffNote,
       description: own || (helping && accepted) ? description : null,
@@ -91,6 +100,23 @@ function updateSession(state: DemoQuickHelpState, request: DemoRequest, actor: D
   if (session.status === 'resolved') throw new Error('This help session is resolved.')
   const record = (status: QuickHelpSession['status'], what: QuickHelpEvent, note?: string): QuickHelpSession =>
     ({ ...session, status, history: [...session.history,event(what,now,note)] })
+  if (command.type === 'proposeFeeRevision' || command.type === 'confirmFeeRevision' || command.type === 'declineFeeRevision') {
+    if (claim.agreedFeeBdt === null) throw new Error('This is a free help session with no fee to revise.')
+    if (command.type === 'proposeFeeRevision') {
+      if (claim.feeRevisionBdt !== null && claim.feeRevisionBy !== actor) throw new Error('A fee revision is already waiting for your confirmation.')
+      if (command.feeBdt === claim.agreedFeeBdt) throw new Error('That is already the agreed fee.')
+      return { ...request, claim: { ...claim, feeRevisionBdt: command.feeBdt, feeRevisionBy: actor },
+        session: { ...session, history: [...session.history,event('fee_revision_proposed',now,String(command.feeBdt))] } }
+    }
+    if (claim.feeRevisionBdt === null || !claim.feeRevisionBy) throw new Error('There is no fee revision to answer.')
+    if (claim.feeRevisionBy === actor) throw new Error('The other participant answers your fee proposal.')
+    if (command.type === 'confirmFeeRevision') {
+      return { ...request, claim: { ...claim, agreedFeeBdt: claim.feeRevisionBdt, feeAgreedAt: iso(now), feeRevisionBdt: null, feeRevisionBy: null },
+        session: { ...session, history: [...session.history,event('fee_revision_confirmed',now,String(claim.feeRevisionBdt))] } }
+    }
+    return { ...request, claim: { ...claim, feeRevisionBdt: null, feeRevisionBy: null },
+      session: { ...session, history: [...session.history,event('fee_revision_declined',now,String(claim.feeRevisionBdt))] } }
+  }
   if (command.type === 'relayHelp') {
     if (own) throw new Error('Only the assigned helper can relay this request.')
     return { ...request, claim: null, session: null, handoffNote: command.note,
@@ -152,7 +178,22 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
   const replace = (next: DemoRequest) => ({ ...state, requests: state.requests.map(item => item === request ? next : item) })
   if (command.type === 'claimRequest') {
     if (!canClaim(state,request,actor,now)) throw new Error('This request is no longer available to claim.')
-    return replace({ ...request, claim: { id: uuid(), helperId: actor, helperName: actor, status: 'pending', claimedAt: iso(now) } })
+    const fee = command.proposedFeeBdt
+    const offering = state.availability[actor]?.find(item => sameCapability(item,request) &&
+      compensationFits(item.helpMode,request.compensation))
+    const mode = offering?.helpMode ?? 'volunteer'
+    const canCharge = mode === 'paid' || mode === 'both'
+    if (request.compensation === 'free' && fee !== null) throw new Error('This request is for free help. Do not propose a fee.')
+    if (request.compensation === 'paid' && fee === null) throw new Error('Propose your session fee in BDT for this paid request.')
+    if (request.compensation === 'either' && fee !== null && !canCharge) throw new Error('You declared volunteer help. Do not propose a fee.')
+    if (request.compensation === 'either' && fee === null && mode === 'paid') {
+      throw new Error('Propose your session fee in BDT for this paid arrangement.')
+    }
+    if (fee !== null && request.maxBudgetBdt !== null && fee > request.maxBudgetBdt) {
+      throw new Error('Your proposed fee is above the requester budget.')
+    }
+    return replace({ ...request, claim: { id: uuid(), helperId: actor, helperName: actor, status: 'pending', claimedAt: iso(now),
+      proposedFeeBdt: fee, agreedFeeBdt: null, feeAgreedAt: null, feeRevisionBdt: null, feeRevisionBy: null } })
   }
   if (command.type === 'cancelRequest') {
     if (!own || session?.status === 'resolved') throw new Error('This request cannot be cancelled.')
@@ -164,7 +205,8 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
     if (!own || !claim || claim.id !== command.claimId || claim.status !== 'pending') throw new Error('This claim is no longer pending.')
     if (command.type === 'declineClaim') return replace({ ...request, claim: null })
     if (Date.parse(request.availableUntil) - now < request.durationMins * minute) throw new Error('This request has expired.')
-    return replace({ ...request, claim: { ...claim, status: 'accepted' }, session: { status: 'awaiting_meetup', meetup: null,
+    return replace({ ...request, claim: { ...claim, status: 'accepted', agreedFeeBdt: claim.proposedFeeBdt,
+      feeAgreedAt: claim.proposedFeeBdt !== null ? iso(now) : null }, session: { status: 'awaiting_meetup', meetup: null,
       sharedWindow: null, messages: [], history: [event('claimed',Date.parse(claim.claimedAt)),event('accepted',now)] } })
   }
   return replace(updateSession(state,request,actor,command,now))

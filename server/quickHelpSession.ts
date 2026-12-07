@@ -12,6 +12,9 @@ type Assignment = {
   meetingMode: 'online' | 'campus'
   status: QuickHelpSession['status']
   meetup: Meetup | null
+  agreedFeeBdt: number | null
+  feeRevisionBdt: number | null
+  feeRevisionBy: string | null
 }
 
 export async function addQuickHelpEvent(db: PoolClient, workspace: Workspace, requestId: string, userId: string,
@@ -47,7 +50,7 @@ async function assertMeetupSlot(db: PoolClient, workspace: Workspace, helpReques
   const { rows: [slot] } = await db.query<{ fits: boolean; conflict: boolean }>(`
     select exists (
       select 1 from loopswap.quick_help_capabilities h
-      where h.workspace_id=q.workspace_id and h.helper_id=$4 and h.topic=q.topic and h.meeting_mode=q.meeting_mode
+      where h.workspace_id=q.workspace_id and h.helper_id=$4 and h.meeting_mode=q.meeting_mode
         and $3::timestamptz > clock_timestamp()
         and $3::timestamptz >= greatest(q.available_from,h.available_from)
         and $3::timestamptz + make_interval(mins => q.duration_mins) <= least(q.available_until,h.available_until)
@@ -71,7 +74,8 @@ export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace
   command: QuickHelpSessionCommand) {
   const { helpRequestId, claimId } = command
   const { rows: [assignment] } = await db.query<Assignment>(`
-    select c.requester_id "requesterId", c.helper_id "helperId", q.meeting_mode "meetingMode", s.status, s.meetup
+    select c.requester_id "requesterId", c.helper_id "helperId", q.meeting_mode "meetingMode", s.status, s.meetup,
+      c.agreed_fee_bdt "agreedFeeBdt", c.fee_revision_bdt "feeRevisionBdt", c.fee_revision_by "feeRevisionBy"
     from loopswap.quick_help_sessions s
     join loopswap.quick_help_claims c on c.workspace_id=s.workspace_id and c.help_request_id=s.help_request_id and c.id=s.claim_id
     join loopswap.quick_help_requests q on q.workspace_id=s.workspace_id and q.id=s.help_request_id
@@ -86,6 +90,41 @@ export async function writeQuickHelpSession(db: PoolClient, workspace: Workspace
       update loopswap.quick_help_sessions set status=$4,meetup=$5
       where workspace_id=$1 and help_request_id=$2 and claim_id=$3`, [workspace,helpRequestId,claimId,status,meetup])
     await addQuickHelpEvent(db,workspace,helpRequestId,userId,event,claimId,note)
+  }
+
+  if (command.type === 'proposeFeeRevision' || command.type === 'confirmFeeRevision' || command.type === 'declineFeeRevision') {
+    if (assignment.agreedFeeBdt === null) throw new ApiError(409,'This is a free help session with no fee to revise.')
+    if (command.type === 'proposeFeeRevision') {
+      if (assignment.feeRevisionBdt !== null && assignment.feeRevisionBy !== userId) {
+        throw new ApiError(409,'A fee revision is already waiting for your confirmation.')
+      }
+      if (command.feeBdt === assignment.agreedFeeBdt) throw new ApiError(400,'That is already the agreed fee.')
+      await db.query(`
+        update loopswap.quick_help_claims set fee_revision_bdt=$4, fee_revision_by=$5
+        where workspace_id=$1 and help_request_id=$2 and id=$3`,
+      [workspace,helpRequestId,claimId,command.feeBdt,userId])
+      await addQuickHelpEvent(db,workspace,helpRequestId,userId,'fee_revision_proposed',claimId,String(command.feeBdt))
+      return
+    }
+    if (assignment.feeRevisionBdt === null || !assignment.feeRevisionBy) {
+      throw new ApiError(409,'There is no fee revision to answer.')
+    }
+    if (assignment.feeRevisionBy === userId) throw new ApiError(403,'The other participant answers your fee proposal.')
+    if (command.type === 'confirmFeeRevision') {
+      await db.query(`
+        update loopswap.quick_help_claims set agreed_fee_bdt=fee_revision_bdt, fee_agreed_at=clock_timestamp(),
+          fee_revision_bdt=null, fee_revision_by=null
+        where workspace_id=$1 and help_request_id=$2 and id=$3`,
+      [workspace,helpRequestId,claimId])
+      await addQuickHelpEvent(db,workspace,helpRequestId,userId,'fee_revision_confirmed',claimId,String(assignment.feeRevisionBdt))
+      return
+    }
+    await db.query(`
+      update loopswap.quick_help_claims set fee_revision_bdt=null, fee_revision_by=null
+      where workspace_id=$1 and help_request_id=$2 and id=$3`,
+    [workspace,helpRequestId,claimId])
+    await addQuickHelpEvent(db,workspace,helpRequestId,userId,'fee_revision_declined',claimId,String(assignment.feeRevisionBdt))
+    return
   }
 
   if (command.type === 'relayHelp') {

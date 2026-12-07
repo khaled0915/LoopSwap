@@ -4,17 +4,29 @@ import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { fromDhakaInput } from '../lib/dhakaTime'
 
 type AvailabilityInput = { topic: string; courseCode: string; meetingMode: QuickHelpAvailability['meetingMode']; from: string; until: string }
-export type HelpFormDraft = AvailabilityInput & Pick<QuickHelpDraft,'title' | 'description' | 'urgency' | 'durationMins'>
+export type HelpFormDraft = AvailabilityInput & Pick<QuickHelpDraft,'title' | 'description' | 'urgency' | 'durationMins'> & {
+  compensation: QuickHelpDraft['compensation']; maxBudget: string
+}
 export const defaultHelpDraft: HelpFormDraft = { title: '', description: '', urgency: 'normal', durationMins: 15,
-  topic: '', courseCode: '', meetingMode: 'online', from: '', until: '' }
+  topic: '', courseCode: '', meetingMode: 'online', from: '', until: '', compensation: 'free', maxBudget: '' }
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? '')
 
+function fee(data: FormData, name: string): number | null {
+  const raw = field(data,name).trim()
+  if (!raw) return null
+  const value = Number(raw)
+  return Number.isInteger(value) && value >= 1 ? value : null
+}
+
 function availability(data: FormData): QuickHelpAvailability {
+  const mode = data.get('helpMode')
   return {
     topic: field(data,'topic'), courseCode: field(data,'courseCode') || null,
     meetingMode: data.get('meetingMode') === 'campus' ? 'campus' : 'online',
     availableFrom: fromDhakaInput(field(data,'from')), availableUntil: fromDhakaInput(field(data,'until')),
+    helpMode: mode === 'paid' || mode === 'both' ? mode : 'volunteer',
+    defaultRateBdt: fee(data,'defaultRate'),
   }
 }
 
@@ -36,6 +48,21 @@ function AvailabilityFields({ helper = false, value, change }: {
       onChange={e => change?.({ from: e.target.value })} /></label>
     <label>Available until (Dhaka time)<input name="until" type="datetime-local" required value={value?.until}
       onChange={e => change?.({ until: e.target.value })} /></label>
+    {helper && <HelperModeFields />}
+  </>
+}
+
+function HelperModeFields() {
+  const [mode,setMode] = useState('volunteer')
+  return <>
+    <label>Do you help for free or for a fee?<select name="helpMode" value={mode} onChange={e => setMode(e.target.value)}>
+      <option value="volunteer">Volunteer help — free</option>
+      <option value="paid">Paid help — I charge a fee</option>
+      <option value="both">Both — depends on the request</option>
+    </select></label>
+    {mode !== 'volunteer' && <label>Default session fee in BDT (optional)
+      <input name="defaultRate" inputMode="numeric" pattern="[0-9]*" maxLength={6} placeholder="150" />
+    </label>}
   </>
 }
 
@@ -47,10 +74,13 @@ export function QuickHelpPost({ connection, draft, update, submit, discard }: {
     e.preventDefault()
     const form = e.currentTarget
     const data = new FormData(form)
+    const compensation = data.get('compensation')
     const request: QuickHelpDraft = {
       ...availability(data), title: field(data,'title'), description: field(data,'description'),
       urgency: data.get('urgency') === 'urgent' ? 'urgent' : 'normal',
       durationMins: Number(data.get('duration')) as QuickHelpDraft['durationMins'],
+      compensation: compensation === 'paid' || compensation === 'either' ? compensation : 'free',
+      maxBudgetBdt: fee(data,'maxBudget'),
     }
     if (connection.writable) await submit(request)
   }
@@ -72,6 +102,16 @@ export function QuickHelpPost({ connection, draft, update, submit, discard }: {
           <option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
       </div>
       <AvailabilityFields value={draft} change={patch => update({ ...draft,...patch })} />
+      <label>Help preference<select name="compensation" value={draft.compensation}
+        onChange={e => update({ ...draft, compensation: e.target.value as HelpFormDraft['compensation'] })}>
+        <option value="free">Free Help — volunteers only</option>
+        <option value="paid">Paid Help — I can pay for tutoring</option>
+        <option value="either">Free or Paid — either arrangement works</option>
+      </select></label>
+      {draft.compensation !== 'free' && <label>Maximum budget in BDT (optional)
+        <input name="maxBudget" inputMode="numeric" pattern="[0-9]*" maxLength={6} placeholder="200"
+          value={draft.maxBudget} onChange={e => update({ ...draft, maxBudget: e.target.value })} /></label>}
+      {draft.compensation !== 'free' && <p className="meta">LoopSwap does not process payments. Students arrange payments directly between themselves.</p>}
       <button className="action" disabled={!connection.writable}>Post help request</button>
       {discard && <button className="secondary" type="button" disabled={connection.busy} onClick={discard}>Discard Quick Help draft</button>}
     </form>

@@ -6,7 +6,7 @@ export function createQuickHelpHandler(env: () => ApiEnv) {
     name: 'Quick Help',
     connectionError: 'Quick Help is unavailable.',
     read: readQuickHelp,
-    write: writeQuickHelp,
+    write: (db,userId,requestId,command) => writeQuickHelp(db,userId,requestId,command,env().GEMINI_API_KEY),
   })
 }
 

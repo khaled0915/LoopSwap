@@ -87,6 +87,7 @@ describe('unified mobile shell', () => {
     await screen.findByRole('heading',{ name:'No matching requests' })
     actAs('Rafi')
     fireEvent.click(await screen.findByRole('button',{ name:'Claim request' }))
+    fireEvent.click(await screen.findByRole('button',{ name:'Claim as volunteer' }))
     await screen.findByText('Awaiting requester approval')
     expect(screen.queryByText(/I checked the selector/)).toBeNull()
     actAs('Khaled')

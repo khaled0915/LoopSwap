@@ -12,6 +12,8 @@ const runtimeUrl = process.env.LOOPSWAP_TEST_RUNTIME_URL
 describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () => {
   const [requester, firstHelper, secondHelper, otherStudent, showcase, noProfile] = Array.from({ length: 6 }, uuid)
   const profiles = [requester, firstHelper, secondHelper, otherStudent, showcase]
+  const [compRequester, volunteer, paidHelper, bothHelper, outsider] = Array.from({ length: 5 }, uuid)
+  const compUsers = [compRequester, volunteer, paidHelper, bothHelper, outsider]
   const realFetch = globalThis.fetch
   const server = createServer(createQuickHelpHandler(() => ({
     LOOPSWAP_DATABASE_URL: runtimeUrl,
@@ -33,7 +35,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
       const url = new URL(args[0] instanceof Request ? args[0].url : String(args[0]))
       if (url.hostname !== 'quick-help-auth.test') return realFetch(...args)
       const token = new Headers(args[1]?.headers).get('Authorization')?.replace('Bearer ','')
-      if (url.pathname !== '/auth/v1/user' || !token || ![...profiles,noProfile].includes(token)) {
+      if (url.pathname !== '/auth/v1/user' || !token || ![...profiles,noProfile,...compUsers].includes(token)) {
         return Response.json({ message: 'Invalid session' },{ status: 401 })
       }
       return Response.json({ id: token, aud: 'authenticated', user_metadata: {} })
@@ -341,5 +343,144 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     const { rows: [permissions] } = await db!.query(`
       select has_table_privilege('loopswap_api','loopswap.quick_help_events','update,delete') editable`)
     expect(permissions.editable).toBe(false)
+  })
+
+  describe('compensation rules and fee agreements', () => {
+  beforeAll(async () => {
+    for (const [index, userId] of compUsers.entries()) {
+      await db!.query('insert into auth.users(id,email) values ($1,$2) on conflict do nothing', [userId,userId + '@comp.example'])
+      await db!.query('insert into loopswap.profiles(user_id,workspace_id,display_name) values ($1,$2,$3) on conflict do nothing',
+        [userId,'campus','Compensation tester ' + index])
+    }
+  })
+
+  const stamp = uuid().slice(0,8)
+  const topic = 'Compensation ' + stamp
+  const time = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
+  const base = { topic, courseCode: null, meetingMode: 'online', availableFrom: time(5), availableUntil: time(90) }
+  const availability = (helpMode: 'volunteer' | 'paid' | 'both', defaultRateBdt: number | null = null) =>
+    ({ ...base, helpMode, defaultRateBdt })
+  const request = (compensation: 'free' | 'paid' | 'either', maxBudgetBdt: number | null = null) =>
+    ({ ...base, helpMode: 'volunteer', defaultRateBdt: null, title: 'Help me ' + stamp, description: 'Compensation test request',
+      durationMins: 15 as const, urgency: 'normal' as const, compensation, maxBudgetBdt })
+
+  async function setupHelpers() {
+    await snapshot(send(volunteer,{ type: 'setAvailability', availability: availability('volunteer') }))
+    await snapshot(send(paidHelper,{ type: 'setAvailability', availability: availability('paid',200) }))
+    await snapshot(send(bothHelper,{ type: 'setAvailability', availability: availability('both',150) }))
+  }
+  async function postRequest(compensation: 'free' | 'paid' | 'either', maxBudgetBdt: number | null = null) {
+    const helpRequestId = uuid()
+    await snapshot(send(compRequester,{ type: 'createRequest', helpRequestId, request: request(compensation,maxBudgetBdt) }))
+    return helpRequestId
+  }
+  const claim = (helpRequestId: string, proposedFeeBdt: number | null) =>
+    ({ type: 'claimRequest', helpRequestId, proposedFeeBdt })
+  async function claimerSnapshot(user: string, helpRequestId: string) {
+    const data = await snapshot(send(user))
+    return data.requests.find(item => item.id === helpRequestId)
+  }
+
+  it('enforces the compensation eligibility matrix', async () => {
+    await setupHelpers()
+    const freeId = await postRequest('free')
+    const freeView = await snapshot(send(compRequester))
+    const freeRecs = freeView.requests.find(item => item.id === freeId)!.recommendations
+    expect(freeRecs.map(item => item.id).sort()).toEqual([bothHelper,volunteer].sort())
+    expect(freeRecs.find(item => item.id === paidHelper)).toBeUndefined()
+    expect(freeRecs.find(item => item.id === volunteer)).toMatchObject({ tier: 'best', semantic: false, helpMode: 'volunteer' })
+    expect(await send(volunteer,claim(freeId,null))).toHaveProperty('status',200)
+
+    const paidId = await postRequest('paid')
+    const paidView = await snapshot(send(compRequester))
+    const paidRecs = paidView.requests.find(item => item.id === paidId)!.recommendations
+    expect(paidRecs.map(item => item.id).sort()).toEqual([bothHelper,paidHelper].sort())
+    expect((await snapshot(send(volunteer))).discovery?.find(item => item.id === paidId)?.canClaim ?? false).toBe(false)
+
+    const eitherId = await postRequest('either')
+    const eitherView = await snapshot(send(compRequester))
+    expect(eitherView.requests.find(item => item.id === eitherId)!.recommendations).toHaveLength(3)
+  })
+
+  it('validates fee rules on claims', async () => {
+    const freeId = await postRequest('free')
+    expect(await send(volunteer,claim(freeId,100))).toHaveProperty('status',400)
+
+    const paidId = await postRequest('paid',300)
+    expect(await send(paidHelper,claim(paidId,null))).toHaveProperty('status',400)
+    expect(await send(paidHelper,claim(paidId,0))).toHaveProperty('status',400)
+    expect(await send(paidHelper,claim(paidId,301))).toHaveProperty('status',400)
+    expect(await send(paidHelper,claim(paidId,250))).toHaveProperty('status',200)
+
+    const eitherId = await postRequest('either')
+    expect(await send(volunteer,claim(eitherId,100))).toHaveProperty('status',400)
+    expect(await send(volunteer,claim(eitherId,null))).toHaveProperty('status',200)
+  })
+
+  it('copies proposed fee to agreed on acceptance and locks it', async () => {
+    const paidId = await postRequest('paid')
+    await snapshot(send(paidHelper,claim(paidId,180)))
+    const claimId = (await claimerSnapshot(paidHelper,paidId))!.claim!.id
+    await snapshot(send(compRequester,{ type: 'acceptClaim', helpRequestId: paidId, claimId }))
+    const view = (await claimerSnapshot(paidHelper,paidId))!.claim!
+    expect(view).toMatchObject({ status: 'accepted', proposedFeeBdt: 180, agreedFeeBdt: 180 })
+    expect(view.feeAgreedAt).toBeTruthy()
+    const { rows } = await db!.query(
+      'select agreed_fee_bdt agreed, fee_agreed_at from loopswap.quick_help_claims where id=$1', [claimId])
+    expect(rows[0].agreed).toBe(180)
+    // outsiders never see the fee fields
+    expect((await snapshot(send(outsider))).requests.find(item => item.id === paidId)).toBeUndefined()
+  })
+
+  it('runs the mutual fee revision flow', async () => {
+    const paidId = await postRequest('paid')
+    await snapshot(send(paidHelper,claim(paidId,180)))
+    const claimId = (await claimerSnapshot(paidHelper,paidId))!.claim!.id
+    const target = { helpRequestId: paidId, claimId }
+    await snapshot(send(compRequester,{ ...target, type: 'acceptClaim' }))
+
+    expect(await send(paidHelper,{ ...target, type: 'confirmFeeRevision' })).toHaveProperty('status',409)
+    await snapshot(send(paidHelper,{ ...target, type: 'proposeFeeRevision', feeBdt: 220 }))
+    let view = (await claimerSnapshot(paidHelper,paidId))!.claim!
+    expect(view).toMatchObject({ feeRevisionBdt: 220, feeRevisionBy: paidHelper, agreedFeeBdt: 180 })
+    expect(await send(paidHelper,{ ...target, type: 'confirmFeeRevision' })).toHaveProperty('status',403)
+    await snapshot(send(compRequester,{ ...target, type: 'confirmFeeRevision' }))
+    view = (await claimerSnapshot(compRequester,paidId))!.claim!
+    expect(view).toMatchObject({ agreedFeeBdt: 220, feeRevisionBdt: null })
+
+    await snapshot(send(compRequester,{ ...target, type: 'proposeFeeRevision', feeBdt: 150 }))
+    await snapshot(send(paidHelper,{ ...target, type: 'declineFeeRevision' }))
+    view = (await claimerSnapshot(paidHelper,paidId))!.claim!
+    expect(view).toMatchObject({ agreedFeeBdt: 220, feeRevisionBdt: null })
+  })
+
+  it('rejects invalid compensation input and volunteer rates', async () => {
+    expect(await send(compRequester,{ type: 'createRequest', helpRequestId: uuid(),
+      request: { ...request('free'), compensation: 'cash' } })).toHaveProperty('status',400)
+    expect(await send(compRequester,{ type: 'createRequest', helpRequestId: uuid(),
+      request: { ...request('free'), maxBudgetBdt: 100 } })).toHaveProperty('status',400)
+    expect(await send(volunteer,{ type: 'setAvailability',
+      availability: { ...availability('volunteer'), defaultRateBdt: 100 } })).toHaveProperty('status',400)
+    expect(await send(volunteer,{ type: 'setAvailability',
+      availability: { ...availability('volunteer'), helpMode: 'sometimes' } })).toHaveProperty('status',400)
+  })
+
+  it('requires a fresh fee after relay and keeps the old one archived', async () => {
+    const paidId = await postRequest('paid')
+    await snapshot(send(paidHelper,claim(paidId,180)))
+    const firstClaim = (await claimerSnapshot(paidHelper,paidId))!.claim!.id
+    const first = { helpRequestId: paidId, claimId: firstClaim }
+    await snapshot(send(compRequester,{ ...first, type: 'acceptClaim' }))
+    await snapshot(send(paidHelper,{ ...first, type: 'relayHelp', note: 'Could not solve it, try another angle.' }))
+    expect(await send(paidHelper,claim(paidId,150))).toHaveProperty('status',403)
+    await snapshot(send(bothHelper,claim(paidId,160)))
+    const second = (await claimerSnapshot(bothHelper,paidId))!.claim!
+    expect(second.proposedFeeBdt).toBe(160)
+    expect(second.agreedFeeBdt).toBeNull()
+    await snapshot(send(compRequester,{ type: 'acceptClaim', helpRequestId: paidId, claimId: second.id }))
+    const view = (await claimerSnapshot(bothHelper,paidId))!.claim!
+    expect(view.agreedFeeBdt).toBe(160)
+  })
+
   })
 })

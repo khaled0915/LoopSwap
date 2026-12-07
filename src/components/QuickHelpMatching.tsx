@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { displayIdentity, identityLine } from '../lib/authorIdentity'
+import type { HelperRecommendation, QuickHelpSummary } from '../lib/quickHelpContract'
+import type { QuickHelpConnection } from '../lib/useQuickHelp'
+
+export const compensationLabel = { free: 'Free help', paid: 'Paid help', either: 'Free or paid' } as const
+
+function feeLabel(helper: HelperRecommendation) {
+  if (helper.helpMode === 'volunteer') return 'Volunteer'
+  if (helper.helpMode === 'paid') return helper.defaultRateBdt ? `Paid · ৳${helper.defaultRateBdt} default` : 'Paid'
+  return helper.defaultRateBdt ? 'Free or paid · ৳' + helper.defaultRateBdt + ' default' : 'Free or paid'
+}
+
+function RecommendationRow({ helper }: { helper: HelperRecommendation }) {
+  return <li>
+    <b>{helper.name}</b><span className="meta"> · {feeLabel(helper)}</span>
+    <p className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</p>
+    <p className="meta">{helper.reasons.join(' · ')}</p>
+    {helper.explanation && <p className="meta ai-explanation">{helper.explanation}</p>}
+  </li>
+}
+
+export function HelperRecommendations({ recommendations }: { recommendations: HelperRecommendation[] }) {
+  const best = recommendations.filter(helper => helper.tier === 'best')
+  const related = recommendations.filter(helper => helper.tier !== 'best')
+  if (!recommendations.length) return <p>No helpers match this topic and time yet.</p>
+  return <>
+    {!!best.length && <>
+      <h3>Best matches</h3>
+      <ul className="help-list">{best.map(helper => <RecommendationRow key={helper.id} helper={helper} />)}</ul>
+    </>}
+    {!!related.length && <>
+      <h3>{best.length ? 'Other relevant helpers' : 'Relevant helpers'}</h3>
+      <ul className="help-list">{related.map(helper => <RecommendationRow key={helper.id} helper={helper} />)}</ul>
+    </>}
+  </>
+}
+
+export function ClaimControl({ request, connection, claim }: {
+  request: QuickHelpSummary; connection: QuickHelpConnection; claim: () => void
+}) {
+  const [editing,setEditing] = useState(false)
+  const [fee,setFee] = useState('')
+  const paid = request.compensation !== 'free'
+  if (!paid) return <button className="action" disabled={!connection.writable} onClick={async () => {
+    if (await connection.dispatch({ type: 'claimRequest', helpRequestId: request.id, proposedFeeBdt: null })) claim()
+  }}>Claim request</button>
+  if (!editing) return <>
+    <button className="action" disabled={!connection.writable} onClick={() => setEditing(true)}>Claim request</button>
+    {request.compensation === 'paid' && <p className="meta">This is a paid request. You will propose your session fee.</p>}
+  </>
+  async function submit() {
+    const value = fee.trim() ? Number(fee) : null
+    if (fee.trim() && (!Number.isInteger(value) || value! < 1 || value! > 100000)) return
+    if (request.compensation === 'paid' && value === null) return
+    if (await connection.dispatch({ type: 'claimRequest', helpRequestId: request.id, proposedFeeBdt: value })) claim()
+  }
+  return <form className="coordination-panel" onSubmit={e => { e.preventDefault(); void submit() }}>
+    <h3>Your session fee</h3>
+    <p className="meta">{request.compensation === 'paid'
+      ? 'Propose a fee for this session in BDT.'
+      : 'Propose a fee, or leave empty to help as a volunteer.'}
+    {request.maxBudgetBdt !== null && ` The requester’s maximum budget is ৳${request.maxBudgetBdt}.`}</p>
+    <label>Proposed fee in BDT{request.compensation === 'either' && ' (optional)'}
+      <input inputMode="numeric" pattern="[0-9]*" maxLength={6} value={fee} onChange={e => setFee(e.target.value)}
+        placeholder="150" required={request.compensation === 'paid'} /></label>
+    <button className="action" disabled={!connection.writable}>
+      {request.compensation === 'either' && !fee.trim() ? 'Claim as volunteer' : 'Claim with fee proposal'}</button>
+    <button className="secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>
+    <p className="meta">LoopSwap does not process payments. Students arrange payments directly between themselves.</p>
+  </form>
+}
