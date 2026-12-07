@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run dev:local --",
+    "predev:local": "node scripts/ensure-local-stack.mjs",
     "dev:local": "vite --mode localstack --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc -b tsconfig.json tsconfig.server.json && vite build",
     "test": "vitest run",
