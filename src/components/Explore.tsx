@@ -22,15 +22,22 @@ function SwapDetails({ intent }: { intent: Intent }) {
 }
 
 export function ExchangePosts({ demo, profile }: { demo: Demo; profile: Profile }) {
+  const [confirming, setConfirming] = useState('')
   const own = demo.exchange.intents.filter(intent => intent.userId === profile.id).slice().reverse()
   return <>
     {own.map(intent => {
       const ring = [...demo.exchange.rings].reverse().find(candidate => candidate.members.some(member => member.intentId === intent.id))
+      const pending = intent.status === 'in_ring' && ring?.status === 'proposed'
+      const sent = pending && ring.members.find(member => member.intentId === intent.id)?.accepted
       return <article className="surface" key={intent.id}>
       <SwapDetails intent={intent} />
-      <p className="meta">{intent.status === 'in_ring' ? 'In a ring' : intent.status}</p>
+      <p className="meta">{sent ? 'Swap request sent — waiting for acceptance' : pending ? 'Swap request received — answer it in the ring' : intent.status === 'in_ring' ? 'In a ring' : intent.status}</p>
       {intent.status === 'open' && <button className="secondary" disabled={!demo.writable}
         onClick={() => void demo.dispatch({ type: 'withdraw', intentId: intent.id, userId: profile.id })}>Withdraw request</button>}
+      {sent && (confirming === intent.id ? <div className="chips">
+        <button disabled={!demo.writable} onClick={() => void demo.dispatch({ type: 'cancel', ringId: ring.id, userId: profile.id })}>Confirm withdrawal</button>
+        <button className="secondary" onClick={() => setConfirming('')}>Keep the request</button>
+      </div> : <button className="secondary" disabled={!demo.writable} onClick={() => setConfirming(intent.id)}>Withdraw swap request</button>)}
       {ring && <a className="secondary panel-link" href={activityLink('exchange',ringSection(ring),ring.id)}>View Swap Ring</a>}
     </article>
     })}
