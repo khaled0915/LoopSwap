@@ -51,6 +51,9 @@ export type QuickHelpCommand =
   | { type: 'createRequest'; helpRequestId: string; request: QuickHelpDraft }
   | { type: 'setAvailability'; availability: QuickHelpAvailability }
   | { type: 'readNotifications' }
+  | { type: 'offerHelp'; helpRequestId: string; proposedFeeBdt: number | null }
+  | { type: 'acceptOffer'; helpRequestId: string; studentId: string }
+  | { type: 'rejectOffer'; helpRequestId: string; studentId: string }
   | { type: 'claimRequest'; helpRequestId: string; proposedFeeBdt: number | null }
   | { type: 'cancelRequest'; helpRequestId: string }
   | { type: 'inviteHelpers'; helpRequestId: string; helperIds: string[]; responseMins: InvitationWindow }
@@ -97,8 +100,26 @@ export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   invitations: QuickHelpInvitation[]
   // The viewer's own invitation to help with this request, if any.
   invitation: Pick<QuickHelpInvitation, 'id' | 'status' | 'respondBy'> | null
+  // Community fallback: offers for the requester, the viewer's own offer, and whether the
+  // viewer can submit one right now.
+  offers?: QuickHelpOffer[]
+  myOffer?: { proposedFeeBdt: number | null; status: QuickHelpOffer['status'] } | null
+  canOffer?: boolean
   session: QuickHelpSession | null
   pastSessions: QuickHelpPastSession[]
+}
+
+// A community offer on a request that fell back to open visibility because no registered
+// helper matches. Separate workflow from invitations: students offer, the requester picks.
+export type QuickHelpOffer = {
+  studentId: string
+  studentName: string
+  studentProgram: string | null
+  studentFaculty: string | null
+  studentSkills: string[]
+  proposedFeeBdt: number | null
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
+  createdAt: string
 }
 
 // A persistent record of something that happened, delivered once deliver_after passes.
@@ -106,7 +127,7 @@ export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
 export type QuickHelpNotification = {
   id: string
   helpRequestId: string
-  kind: 'invitation' | 'accepted' | 'declined'
+  kind: 'invitation' | 'accepted' | 'declined' | 'offer' | 'offer_accepted'
   title: string
   body: string
   createdAt: string
@@ -123,10 +144,11 @@ export type QuickHelpSnapshot = {
 
 export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'requesterProgram' |
   'requesterFaculty' | 'topic' | 'courseCode' | 'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' |
-  'availableUntil' | 'canClaim' | 'compensation' | 'maxBudgetBdt' | 'invitation'>
+  'availableUntil' | 'canClaim' | 'compensation' | 'maxBudgetBdt' | 'invitation' | 'canOffer' | 'myOffer'>
 
 export function quickHelpSummary({ id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode,
-  urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation }: QuickHelpSummary): QuickHelpSummary {
+  urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation,
+  canOffer, myOffer }: QuickHelpSummary): QuickHelpSummary {
   return { id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode, urgency, durationMins,
-    meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation }
+    meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation, canOffer, myOffer }
 }

@@ -14,7 +14,10 @@ type DemoRequest = QuickHelpDraft & {
   handoffNote: string | null; session: QuickHelpSession | null; pastSessions: QuickHelpPastSession[]
   // Optional because demos saved on this device before invitations existed have no list.
   invitations?: DemoInvitation[]
+  offers?: DemoOffer[]
 }
+type DemoOffer = { studentName: DemoPersona; proposedFeeBdt: number | null;
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled'; createdAt: string }
 // userId/invitationId/deliverAfter are delivery bookkeeping; readers only ever see the shared shape.
 type DemoNotification = QuickHelpNotification & { userId: DemoPersona; invitationId?: string; deliverAfter: string }
 export type DemoQuickHelpState = { requests: DemoRequest[]; availability: Partial<Record<DemoPersona, QuickHelpAvailability[]>>;
@@ -80,6 +83,17 @@ function invitationBlocks(invite: DemoInvitation | undefined, now: number) {
     (invite.status === 'pending' && Date.parse(invite.respondBy) > now))
 }
 
+// The community fallback is pure derivation, mirroring the server: open, unclaimed,
+// time remaining, no live queue, and no invitable registered candidate left.
+function communityOpen(state: DemoQuickHelpState, request: DemoRequest, now: number) {
+  if (request.cancelled || request.claim) return false
+  if (Date.parse(request.availableUntil) - Math.max(now,Date.parse(request.availableFrom)) < request.durationMins * minute) return false
+  const live = (request.invitations ?? []).some(item => item.status === 'pending' && Date.parse(item.respondBy) > now)
+  if (live) return false
+  return !personas.some(name => name !== request.requesterName && fits(state,request,name,now) &&
+    !invitationBlocks(invitationFor(request,name),now))
+}
+
 // There is no open pool: only the helper whose invitation is active right now can answer.
 function activeInvitation(request: DemoRequest, actor: DemoPersona, now: number) {
   const invite = invitationFor(request,actor)
@@ -141,8 +155,16 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
     const expired = Date.parse(request.availableUntil) - Math.max(now,Date.parse(request.availableFrom)) < request.durationMins * minute
     const status = cancelled ? 'cancelled' : session?.status === 'resolved' ? 'resolved' : accepted ? 'accepted'
       : expired ? 'expired' : claim ? 'claimed' : 'open'
-    if (!own && status === 'open' && activeInvitation(request,actor,now)) discovery.push(quickHelpSummary({ ...preview, canClaim: claimable, invitation }))
-    if (!own && !helping && !claimable && !visibleSessions.length && invitation?.status !== 'pending') continue
+    if (!own && status === 'open' && (activeInvitation(request,actor,now) || communityOpen(state,request,now))) {
+      discovery.push(quickHelpSummary({ ...preview, canClaim: claimable, invitation, canOffer: communityOpen(state,request,now) &&
+        !(invite && (invite.status === 'declined' || invite.status === 'accepted')) &&
+        !request.offers?.some(offer => offer.studentName === actor),
+        myOffer: request.offers?.find(offer => offer.studentName === actor)
+          ? { proposedFeeBdt: request.offers.find(offer => offer.studentName === actor)!.proposedFeeBdt,
+              status: request.offers.find(offer => offer.studentName === actor)!.status } : null }))
+    }
+    const offerVisible = request.offers?.some(offer => offer.studentName === actor)
+    if (!own && !helping && !claimable && !visibleSessions.length && invitation?.status !== 'pending' && !offerVisible) continue
     const recommendations = own && status === 'open' ? personas.flatMap(name => {
       if (!fits(state,request,name,now) || invitationBlocks(invitationFor(request,name),now)) return []
       const capability = state.availability[name]?.find(item => sameCapability(item,request))
@@ -154,7 +176,15 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
       return [{ id: name, name, reasons, sameCourse, overlap, helpMode: capability?.helpMode ?? 'volunteer' as const,
         defaultRateBdt: capability?.defaultRateBdt ?? null, semantic: false, explanation: null, tier: 'best' as const }]
     }).sort((a,b) => Number(b.sameCourse)-Number(a.sameCourse) || b.overlap-a.overlap || a.name.localeCompare(b.name)) : []
+    const myOffer = request.offers?.find(offer => offer.studentName === actor) ?? null
+    const canOffer = communityOpen(state,request,now) && !own && !myOffer && !visibleSessions.length &&
+      !(invite && (invite.status === 'declined' || invite.status === 'accepted'))
     requests.push({ ...preview, requesterId: request.requesterName, status, canClaim: claimable, relayed: !!handoffNote,
+      offers: own ? (request.offers ?? []).map(offer => ({ studentId: offer.studentName, studentName: offer.studentName,
+        studentProgram: null, studentFaculty: null, studentSkills: [], proposedFeeBdt: offer.proposedFeeBdt,
+        status: offer.status, createdAt: offer.createdAt })) : [],
+      myOffer: myOffer ? { proposedFeeBdt: myOffer.proposedFeeBdt, status: myOffer.status } : null,
+      canOffer,
       description: own || (helping && accepted) ? description : null,
       handoffNote: own || (helping && accepted) ? handoffNote : null,
       claim: own || helping ? claim : null, pastSessions: visibleSessions, recommendations, invitation,
@@ -268,6 +298,45 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
   const { claim, session } = request
   const own = request.requesterName === actor
   const replace = (next: DemoRequest) => ({ ...state, requests: state.requests.map(item => item === request ? next : item) })
+  if (command.type === 'offerHelp') {
+    if (own) throw new Error('You cannot offer help on your own request.')
+    if (!communityOpen(state,request,now)) throw new Error('This request is being handled through registered-helper invitations.')
+    const invite = invitationFor(request,actor)
+    if (invite && (invite.status === 'declined' || invite.status === 'accepted')) {
+      throw new Error('You already answered an invitation for this request.')
+    }
+    if (request.offers?.some(offer => offer.studentName === actor)) throw new Error('You have already submitted an offer for this request.')
+    const fee = command.proposedFeeBdt
+    if (request.compensation === 'free' && fee !== null) throw new Error('This request is for free help. Do not propose a fee.')
+    if (request.compensation === 'paid' && fee === null) throw new Error('Propose your session fee in BDT for this paid request.')
+    if (fee !== null && request.maxBudgetBdt !== null && fee > request.maxBudgetBdt) {
+      throw new Error('Your proposed fee is above the requester budget.')
+    }
+    return tell(replace({ ...request, offers: [...(request.offers ?? []),
+      { studentName: actor, proposedFeeBdt: fee, status: 'pending' as const, createdAt: iso(now) }] }),
+    [notice(request.requesterName,'offer',`${actor} offered to help`,request.id,request.title,iso(now))])
+  }
+  if (command.type === 'acceptOffer' || command.type === 'rejectOffer') {
+    if (!own) throw new Error('Help request was not found.')
+    const offer = request.offers?.find(item => item.studentName === command.studentId && item.status === 'pending')
+    if (!offer) throw new Error('This offer is no longer pending.')
+    const answered = request.offers!.map(item => item === offer
+      ? { ...item, status: (command.type === 'acceptOffer' ? 'accepted' : 'rejected') as 'accepted' | 'rejected' } : item)
+    if (command.type === 'rejectOffer') return replace({ ...request, offers: answered })
+    if (Date.parse(request.availableUntil) - now < request.durationMins * minute) throw new Error('This request has expired.')
+    if (claim) throw new Error('This request already has a helper.')
+    // Accepting assigns the helper in one step: accepted claim, session, closed invitations,
+    // and every other pending offer cancelled — mirroring the server.
+    const closed = answered.map(item => item.status === 'pending' ? { ...item, status: 'cancelled' as const } : item)
+    const fee = offer.proposedFeeBdt
+    return dropUndelivered(tell(replace({ ...request, offers: closed,
+      claim: { id: uuid(), helperId: offer.studentName, helperName: offer.studentName, status: 'accepted', claimedAt: iso(now),
+        proposedFeeBdt: fee, agreedFeeBdt: fee, feeAgreedAt: fee !== null ? iso(now) : null, feeRevisionBdt: null, feeRevisionBy: null },
+      invitations: closeInvitations(request,now),
+      session: { status: 'awaiting_meetup', meetup: null, sharedWindow: null, messages: [],
+        history: [event('claimed',now),event('accepted',now)] } }),
+    [notice(offer.studentName,'offer_accepted',`${actor} accepted your offer`,request.id,request.title,iso(now))]),request.id,now)
+  }
   if (command.type === 'claimRequest') {
     if (!canClaim(state,request,actor,now)) throw new Error('This request is no longer available to claim.')
     const fee = command.proposedFeeBdt
@@ -333,7 +402,8 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
     const pastSessions = claim && session ? [{ claimId: claim.id, helperName: claim.helperName,
       session: { ...session, status: 'cancelled' as const, history: [...session.history,event('cancelled',now)] } },...request.pastSessions] : request.pastSessions
     return dropUndelivered(replace({ ...request, cancelled: true, session: null, claim: null, pastSessions,
-      invitations: closeInvitations(request,now) }),request.id,now)
+      invitations: closeInvitations(request,now),
+      offers: request.offers?.map(item => item.status === 'pending' ? { ...item, status: 'cancelled' as const } : item) }),request.id,now)
   }
   if (command.type === 'acceptClaim' || command.type === 'declineClaim') {
     if (!own || !claim || claim.id !== command.claimId || claim.status !== 'pending') throw new Error('This claim is no longer pending.')

@@ -9,7 +9,7 @@ import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { AuthorLine } from './AuthorLine'
 import { QuickHelpAvailabilityForm } from './QuickHelpForms'
 import { InvitationResponse, InviteHelpers, awaitsInvitedHelper, invitedToHelp } from './QuickHelpInvitations'
-import { ClaimControl, compensationLabel } from './QuickHelpMatching'
+import { ClaimControl, OfferControl, compensationLabel } from './QuickHelpMatching'
 import { QuickHelpArchive, QuickHelpSessionPanel, quickHelpSessionLabels } from './QuickHelpSessionPanel'
 
 const statusLabel: Record<QuickHelpRequestView['status'], string> = {
@@ -69,6 +69,23 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
       <h3>Latest handoff note</h3><p className="help-description">{request.handoffNote}</p>
     </div>}
     {own && (request.status === 'open' || request.status === 'claimed') && <InviteHelpers request={request} connection={connection} />}
+    {own && !!request.offers?.length && <div className="coordination-panel">
+      <h3>Community offers</h3>
+      {request.offers.map(offer => <div key={offer.studentId} className="offer-row">
+        <p><b>{offer.studentName}</b>
+          <span className="meta"> · {identityLine(displayIdentity(offer.studentName,offer.studentProgram,offer.studentFaculty))}</span></p>
+        {!!offer.studentSkills.length && <p className="meta">Skills: {offer.studentSkills.join(', ')}</p>}
+        <p className="meta">{offer.proposedFeeBdt === null ? 'Volunteer help — no fee' : `Paid help — proposed fee ৳${offer.proposedFeeBdt}`}</p>
+        {offer.status === 'pending' && request.status === 'open' && <>
+          <button className="action" disabled={!connection.writable} onClick={() => void connection.dispatch({
+            type: 'acceptOffer', helpRequestId: request.id, studentId: offer.studentId })}>Accept offer</button>
+          <button className="secondary" disabled={!connection.writable} onClick={() => void connection.dispatch({
+            type: 'rejectOffer', helpRequestId: request.id, studentId: offer.studentId })}>Reject</button>
+        </>}
+        {offer.status !== 'pending' && <p className="meta">{offer.status === 'accepted' ? 'Accepted'
+          : offer.status === 'rejected' ? 'Rejected' : 'No longer open'}</p>}
+      </div>)}
+    </div>}
     {invited && <InvitationResponse request={request} connection={connection} />}
     {claim && <p>Helper <b>{claim.helperName}</b>
       <span className="meta"> · {identityLine(displayIdentity(claim.helperName,claim.helperProgram,claim.helperFaculty))}</span></p>}
@@ -155,7 +172,13 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
       <HelpDetails request={request} />
       {invitedToHelp(request) ? <InvitationResponse request={request} connection={connection} accepted={() => showHelping(request.id)} />
         : request.canClaim ? <ClaimControl request={request} connection={connection} claim={() => showHelping(request.id)} />
-          : <p className="meta">Your current helper availability does not qualify for this request.</p>}
+          : request.myOffer ? <p className="meta">{request.myOffer.status === 'pending'
+              ? `Your ${request.myOffer.proposedFeeBdt === null ? 'volunteer' : '৳' + request.myOffer.proposedFeeBdt} offer is waiting for the requester.`
+              : request.myOffer.status === 'accepted' ? 'The requester accepted your offer.'
+              : request.myOffer.status === 'rejected' ? 'The requester chose another helper.'
+              : 'This request is no longer open.'}</p>
+            : request.canOffer ? <OfferControl request={request} connection={connection} />
+              : <p className="meta">Your current helper availability does not qualify for this request.</p>}
     </article>)}
     {!requests.length && <section className="surface">
       <h2>{item ? 'This request is no longer available' : 'No help invitations right now'}</h2>

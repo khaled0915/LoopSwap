@@ -62,15 +62,19 @@ export function ongoingActivity(exchange: ExchangeState, rings: Ring[], requests
     const resolve = own && request.session?.status === 'help_provided'
     const finish = !own && request.session?.status === 'in_progress'
     const inQueue = request.invitations.some(item => item.status === 'pending' || item.status === 'queued')
-    // Without a live invitation the request reaches nobody, so the requester has to act.
-    const needsHelpers = own && request.status === 'open' && !request.claim && !inQueue
+    // Without a live invitation the request reaches nobody, so the requester has to act —
+    // unless the community fallback is already carrying it (no invitable candidates left).
+    const communityCarried = own && request.status === 'open' && !request.claim && !inQueue && !request.recommendations.length
+    const needsHelpers = own && request.status === 'open' && !request.claim && !inQueue && !communityCarried
+    const pendingOffers = own && (request.offers ?? []).some(offer => offer.status === 'pending')
     const detail = confirmClaim ? 'Review the helper’s claim' : answerInvitation ? 'Answer the invitation to help'
+      : pendingOffers ? 'Review community offers'
       : confirmMeetup ? 'Confirm the meetup' : resolve ? 'Confirm resolution' : finish ? 'Mark help provided'
         : request.status === 'claimed' ? 'Waiting for requester approval' : request.status !== 'open' ? 'View help session'
           : needsHelpers ? request.invitations.length ? 'Invitations unanswered — choose more helpers' : 'Choose helpers to invite'
-            : inQueue ? 'Waiting for invited helpers' : 'Waiting for a helper'
+            : inQueue ? 'Waiting for invited helpers' : communityCarried ? 'Open to community offers' : 'Waiting for a helper'
     return { href: activityLink('quick-help',helpSection(request,actor),request.id), label: request.title,
-      detail, attention: confirmClaim || answerInvitation || !!confirmMeetup || resolve || finish || needsHelpers }
+      detail, attention: confirmClaim || answerInvitation || pendingOffers || !!confirmMeetup || resolve || finish || needsHelpers }
   })
   return [...swaps,...help].sort((a,b) => Number(b.attention) - Number(a.attention))
 }

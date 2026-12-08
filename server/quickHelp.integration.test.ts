@@ -116,18 +116,19 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(await send(requester, { ...create, request: { ...create.request, title: 'Changed' } },createKey)).toHaveProperty('status',409)
     expect(await send(requester,create)).toHaveProperty('status',409)
 
-    // There is no open pool: without an invitation nobody sees anything, even with matching availability.
+    // Helpers are registered first, so this request has invitable candidates and stays private:
+    // without an invitation nobody sees anything, even with matching availability.
+    await Promise.all([firstHelper,secondHelper,showcase].map(userId =>
+      snapshot(send(userId,{ type: 'setAvailability', availability: {
+        ...availability(), courseCode: userId === secondHelper ? 'CSE999' : 'CSE101',
+      }, helperId: requester }))))
+    await snapshot(send(otherStudent,{ type: 'setAvailability', availability: { ...availability(), availableUntil: time(12) } }))
     const viewer = await snapshot(send(otherStudent))
     expect(viewer.requests).toEqual([])
     expect(viewer.discovery).toEqual([])
     expect((await snapshot(send(showcase))).discovery).toEqual([])
     expect((await snapshot(send(requester))).discovery).toEqual([])
 
-    await Promise.all([firstHelper,secondHelper,showcase].map(userId =>
-      snapshot(send(userId,{ type: 'setAvailability', availability: {
-        ...availability(), courseCode: userId === secondHelper ? 'CSE999' : 'CSE101',
-      }, helperId: requester }))))
-    await snapshot(send(otherStudent,{ type: 'setAvailability', availability: { ...availability(), availableUntil: time(12) } }))
     const helperRead = await snapshot(send(firstHelper))
     expect(helperRead.discovery).toEqual([])
     expect(helperRead.availability[0]).toMatchObject({ topic: topic.toLowerCase(), courseCode: 'CSE101' })
@@ -728,6 +729,111 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
       from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname='loopswap' and c.relname='quick_help_invitations'`)
     expect(access).toEqual({ rls: true, guest: false, browser: false, removable: false, retargetable: false, answerable: true })
+  })
+
+  describe('community offers', () => {
+  const communityTopic = 'Community ' + uuid().slice(0,8)
+  const postCommunity = async (compensation: 'free' | 'paid' | 'either', maxBudgetBdt: number | null, minutes = 90) => {
+    const helpRequestId = uuid()
+    await snapshot(send(inviteRequester,{ type: 'createRequest', helpRequestId, request: {
+      topic: communityTopic, courseCode: null, meetingMode: 'online',
+      availableFrom: new Date(Date.now() + 5 * 60_000).toISOString(),
+      availableUntil: new Date(Date.now() + minutes * 60_000).toISOString(),
+      title: 'Community request', description: 'Community context', durationMins: 15, urgency: 'normal',
+      compensation, maxBudgetBdt } }))
+    return helpRequestId
+  }
+  const offer = (helpRequestId: string, proposedFeeBdt: number | null = null) =>
+    ({ type: 'offerHelp', helpRequestId, proposedFeeBdt })
+  const seenCommunity = async (user: string, helpRequestId: string) => {
+    const data = await snapshot(send(user))
+    return { request: data.requests.find((item: { id: string }) => item.id === helpRequestId),
+      listed: data.discovery?.find((item: { id: string }) => item.id === helpRequestId) }
+  }
+
+  it('falls back to open offers when no registered helper matches, and one acceptance closes the rest', async () => {
+    const helpRequestId = await postCommunity('either', 200)
+    // Nobody registered this topic, so the request is public: every student sees it with canOffer.
+    for (const user of [invitedOne, invitedTwo, bystander]) {
+      const view = await seenCommunity(user, helpRequestId)
+      expect(view.listed).toMatchObject({ canOffer: true })
+    }
+    // The requester never sees their own request in discovery.
+    expect((await seenCommunity(inviteRequester, helpRequestId)).listed).toBeUndefined()
+
+    expect(await send(invitedOne, offer(helpRequestId))).toHaveProperty('status', 200)
+    // Duplicate offers are blocked.
+    expect(await send(invitedOne, offer(helpRequestId))).toHaveProperty('status', 409)
+    await snapshot(send(invitedTwo, offer(helpRequestId, 120)))
+    await snapshot(send(bystander, offer(helpRequestId)))
+
+    // The requester reviews all three offers with profiles, and got notified.
+    const review = (await seenCommunity(inviteRequester, helpRequestId)).request!
+    expect(review.offers).toHaveLength(3)
+    expect(review.offers!.map((item: { status: string }) => item.status)).toEqual(['pending','pending','pending'])
+    expect(review.offers!.find((item: { studentId: string }) => item.studentId === invitedTwo)).toMatchObject({
+      proposedFeeBdt: 120, studentName: expect.any(String) })
+    const requesterNotes = (await snapshot(send(inviteRequester))).notifications!
+    expect(requesterNotes.filter((note: { helpRequestId: string; kind: string }) =>
+      note.helpRequestId === helpRequestId && note.kind === 'offer')).toHaveLength(3)
+
+    // The offerer sees their own pending offer while it waits.
+    expect((await seenCommunity(invitedTwo, helpRequestId)).listed).toMatchObject({
+      canOffer: false, myOffer: { status: 'pending', proposedFeeBdt: 120 } })
+
+    // Rejecting one offer does not disturb the others, and rejected students cannot re-offer.
+    await snapshot(send(inviteRequester, { type: 'rejectOffer', helpRequestId, studentId: invitedOne }))
+    expect(await send(invitedOne, offer(helpRequestId))).toHaveProperty('status', 409)
+
+    // Accepting assigns the helper directly: accepted claim with the offered fee, session,
+    // and every other pending offer cancelled.
+    await snapshot(send(inviteRequester, { type: 'acceptOffer', helpRequestId, studentId: invitedTwo }))
+    const accepted = (await seenCommunity(inviteRequester, helpRequestId)).request!
+    expect(accepted).toMatchObject({ status: 'accepted', claim: { helperId: invitedTwo, status: 'accepted', agreedFeeBdt: 120 } })
+    expect(accepted.session).toMatchObject({ status: 'awaiting_meetup' })
+    expect(accepted.offers!.map((item: { status: string }) => item.status).sort()).toEqual(['accepted','cancelled','rejected'])
+    // The accepted student is notified and sees the session; nobody can offer anymore.
+    expect((await snapshot(send(invitedTwo))).notifications!.find((note: { helpRequestId: string }) =>
+      note.helpRequestId === helpRequestId)).toMatchObject({ kind: 'offer_accepted' })
+    expect((await seenCommunity(invitedTwo, helpRequestId)).request).toMatchObject({ status: 'accepted' })
+    expect(await send(bystander, offer(helpRequestId))).toHaveProperty('status', 409)
+  })
+
+  it('stays private while invitable candidates exist', async () => {
+    // outsiderHelper registers the private topic, so the request has a real candidate and
+    // must NOT go public — nobody can see it or offer on it.
+    const privateTopic = 'Private ' + uuid().slice(0,8)
+    await snapshot(send(outsiderHelper,{ type: 'setAvailability', availability: {
+      topic: privateTopic, courseCode: null, meetingMode: 'online',
+      availableFrom: new Date(Date.now() + 5 * 60_000).toISOString(),
+      availableUntil: new Date(Date.now() + 90 * 60_000).toISOString(),
+      helpMode: 'volunteer', defaultRateBdt: null } }))
+    const helpRequestId = uuid()
+    await snapshot(send(inviteRequester,{ type: 'createRequest', helpRequestId, request: {
+      topic: privateTopic, courseCode: null, meetingMode: 'online',
+      availableFrom: new Date(Date.now() + 5 * 60_000).toISOString(),
+      availableUntil: new Date(Date.now() + 90 * 60_000).toISOString(),
+      title: 'Private request', description: 'Private context', durationMins: 15, urgency: 'normal',
+      compensation: 'either', maxBudgetBdt: 200 } }))
+    for (const user of [invitedTwo, bystander]) {
+      expect(await seenCommunity(user, helpRequestId)).toEqual({ request: undefined, listed: undefined })
+      expect(await send(user, offer(helpRequestId))).toHaveProperty('status', 409)
+    }
+  })
+
+  it('validates offer fees against the compensation rules and budget', async () => {
+    const freeRequest = await postCommunity('free', null)
+    expect(await send(invitedOne, offer(freeRequest, 100))).toHaveProperty('status', 400)
+    expect(await send(invitedOne, offer(freeRequest))).toHaveProperty('status', 200)
+
+    const paidRequest = await postCommunity('paid', null)
+    expect(await send(invitedTwo, offer(paidRequest))).toHaveProperty('status', 400)
+    expect(await send(invitedTwo, offer(paidRequest, 150))).toHaveProperty('status', 200)
+
+    const budgetRequest = await postCommunity('either', 100)
+    expect(await send(bystander, offer(budgetRequest, 150))).toHaveProperty('status', 400)
+    expect(await send(bystander, offer(budgetRequest, 100))).toHaveProperty('status', 200)
+  })
   })
 
   })

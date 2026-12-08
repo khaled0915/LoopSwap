@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { BellRing, CircleCheck, CircleX } from 'lucide-react'
+import { BellRing, CircleCheck, CircleX, HandHeart, PartyPopper } from 'lucide-react'
 import type { QuickHelpNotification } from '../lib/quickHelpContract'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 
-const icons = { invitation: BellRing, accepted: CircleCheck, declined: CircleX } as const
+const icons = { invitation: BellRing, accepted: CircleCheck, declined: CircleX, offer: HandHeart, offer_accepted: PartyPopper } as const
 
 function when(isoDate: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(isoDate)) / 60_000))

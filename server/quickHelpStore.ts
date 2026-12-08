@@ -9,10 +9,11 @@ import { addQuickHelpEvent, cancelQuickHelpRequest, writeQuickHelpSession } from
 import { ensureAiAnalysis } from './aiHelperMatch.js'
 import { acceptInvitation, closeInvitations, declineInvitation, inviteHelpers, neverInvited, requesterInvitations,
   resumeQueue, viewerActiveInvitation, viewerInvitation, viewerWindowOpen } from './quickHelpInvitations.js'
+import { closeOffers, communityVisible, liveQueue, notifyOffer, notifyOfferAccepted, offerError } from './quickHelpOffers.js'
 
 type WithDates<T> = Omit<T, 'availableFrom' | 'availableUntil'> & { availableFrom: Date; availableUntil: Date }
 type RequestForClaim = { requesterId: string; hasTime: boolean; eligible: boolean; cancelled: boolean; relayedBefore: boolean;
-  windowOpen: boolean; claimed: boolean;
+  windowOpen: boolean; claimed: boolean; liveQueue: boolean; candidateExists: boolean;
   compensation: 'free' | 'paid' | 'either'; maxBudgetBdt: number | null; topic: string; meetingMode: 'online' | 'campus';
   availableFrom: Date; availableUntil: Date; durationMins: number }
 type RequestRow = Omit<QuickHelpRequestView, 'session' | 'pastSessions'>
@@ -41,6 +42,17 @@ const candidateFit = `h.workspace_id=q.workspace_id and h.helper_id<>q.requester
 // whose invitation is currently active, and students already involved in its sessions.
 const canClaim = `q.cancelled_at is null and q.requester_id<>$2 and ${hasTime}
   and ${viewerActiveInvitation} and ${canHelp}`
+// The fallback route: with no live queue and no invitable registered candidates left, the
+// request is open to the community. Declined helpers drop out of the candidate set, so a
+// fully declined queue falls back on its own.
+const candidateExists = `exists (select 1 from loopswap.quick_help_capabilities h where ${candidateFit} and ${neverInvited})`
+const community = communityVisible(candidateExists, hasTime)
+const viewerOffered = `exists (select 1 from loopswap.quick_help_offers o
+  where o.workspace_id=q.workspace_id and o.help_request_id=q.id and o.student_id=$2)`
+const viewerAnsweredInvitation = `exists (select 1 from loopswap.quick_help_invitations i
+  where i.workspace_id=q.workspace_id and i.help_request_id=q.id and i.helper_id=$2 and i.status in ('declined','accepted'))`
+const canOffer = `${community} and q.requester_id<>$2 and not ${viewerOffered}
+  and not ${viewerAnsweredInvitation} and not ${previousRelay('$2')}`
 
 function formatDates<Row extends { availableFrom: Date; availableUntil: Date }>(row: Row) {
   return { ...row, availableFrom: row.availableFrom.toISOString(), availableUntil: row.availableUntil.toISOString() }
@@ -139,7 +151,20 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
         ) ranked
       ),'[]'::jsonb) else '[]'::jsonb end recommendations,
       case when q.requester_id=$2 then ${requesterInvitations} else '[]'::jsonb end invitations,
-      ${viewerInvitation} invitation
+      ${viewerInvitation} invitation,
+      case when q.requester_id=$2 then coalesce((
+        select jsonb_agg(jsonb_build_object('studentId',o.student_id,'studentName',op.display_name,
+          'studentProgram',od.details->>'program','studentFaculty',od.details->>'faculty',
+          'studentSkills',coalesce((select jsonb_agg(value) from jsonb_array_elements_text(od.details->'teachSkills') value),'[]'::jsonb),
+          'proposedFeeBdt',o.proposed_fee_bdt,'status',o.status,'createdAt',o.created_at) order by o.created_at,o.student_id)
+        from loopswap.quick_help_offers o
+        join loopswap.profiles op on op.workspace_id=o.workspace_id and op.user_id=o.student_id
+        left join loopswap.student_profile_details od on od.workspace_id=o.workspace_id and od.user_id=o.student_id
+        where o.workspace_id=q.workspace_id and o.help_request_id=q.id),'[]'::jsonb) end offers,
+      (select jsonb_build_object('proposedFeeBdt',o.proposed_fee_bdt,'status',o.status)
+        from loopswap.quick_help_offers o
+        where o.workspace_id=q.workspace_id and o.help_request_id=q.id and o.student_id=$2) "myOffer",
+      (${canOffer}) "canOffer"
     from loopswap.quick_help_requests q
     join loopswap.profiles p on p.workspace_id=q.workspace_id and p.user_id=q.requester_id
     left join loopswap.student_profile_details rd on rd.workspace_id=q.workspace_id and rd.user_id=q.requester_id
@@ -156,6 +181,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
     ) relay on true
     where q.workspace_id=$1 and (
       q.requester_id=$2 or c.helper_id=$2 or q.id=any($3::uuid[]) or (${viewerActiveInvitation})
+      or (${community} and q.requester_id<>$2) or ${viewerOffered}
     )
     order by q.created_at desc,q.id`, [workspace,userId,[...sessions.keys()]])
   const { rows: availability } = await db.query<WithDates<QuickHelpAvailability>>(`
@@ -234,7 +260,7 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
       q.compensation, q.max_budget_bdt "maxBudgetBdt", q.topic, q.meeting_mode "meetingMode",
       q.available_from "availableFrom", q.available_until "availableUntil", q.duration_mins "durationMins",
       ${hasTime} as "hasTime", ${canHelp} as eligible, ${previousRelay('$2')} "relayedBefore",
-      ${viewerWindowOpen} "windowOpen",
+      ${viewerWindowOpen} "windowOpen", ${liveQueue} "liveQueue", (${candidateExists}) "candidateExists",
       exists (select 1 from loopswap.quick_help_claims active where active.workspace_id=q.workspace_id
         and active.help_request_id=q.id and active.status in ('pending','accepted')) claimed
     from loopswap.quick_help_requests q where q.workspace_id=$1 and q.id=$3 for update`, [workspace,userId,helpRequestId])
@@ -243,6 +269,7 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
   if (command.type === 'cancelRequest') {
     if (request.requesterId !== userId) throw new ApiError(404,'Help request was not found.')
     await cancelQuickHelpRequest(db,workspace,helpRequestId,userId)
+    await closeOffers(db,workspace,helpRequestId)
     return closeInvitations(db,workspace,helpRequestId)
   }
   if (request.cancelled) throw new ApiError(404,'Help request was not found.')
@@ -268,6 +295,74 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
     if (!request.hasTime) throw new ApiError(409,'This request has expired.')
     if (request.claimed) throw new ApiError(409,'Answer the current helper before inviting others.')
     return inviteHelpers(db,workspace,helpRequestId,command.helperIds,command.responseMins,candidateFit)
+  }
+
+  if (command.type === 'offerHelp') {
+    // Community offers are a separate workflow from invitations: any student may offer on a
+    // request that fell back to open visibility, even without registered availability.
+    if (request.requesterId === userId) throw new ApiError(403,'You cannot offer help on your own request.')
+    if (!request.hasTime) throw new ApiError(409,'This request has expired.')
+    if (request.claimed) throw new ApiError(409,'This request already has a helper.')
+    if (request.relayedBefore) throw new ApiError(403,'Another helper needs to continue this request.')
+    if (request.liveQueue || request.candidateExists) {
+      throw new ApiError(409,'This request is being handled through registered-helper invitations.')
+    }
+    const { rows: [answered] } = await db.query<{ status: string }>(`
+      select status from loopswap.quick_help_invitations
+      where workspace_id=$1 and help_request_id=$2 and helper_id=$3 and status in ('declined','accepted')`,
+    [workspace,helpRequestId,userId])
+    if (answered) throw new ApiError(403,'You already answered an invitation for this request.')
+    const fee = command.proposedFeeBdt
+    if (request.compensation === 'free' && fee !== null) {
+      throw new ApiError(400,'This request is for free help. Do not propose a fee.')
+    }
+    if (request.compensation === 'paid' && fee === null) {
+      throw new ApiError(400,'Propose your session fee in BDT for this paid request.')
+    }
+    if (fee !== null && request.maxBudgetBdt !== null && fee > request.maxBudgetBdt) {
+      throw new ApiError(400,'Your proposed fee is above the requester\'s maximum budget.')
+    }
+    const { rowCount } = await db.query(`
+      insert into loopswap.quick_help_offers(workspace_id,help_request_id,student_id,proposed_fee_bdt)
+      values ($1,$2,$3,$4) on conflict do nothing`, [workspace,helpRequestId,userId,fee])
+    if (!rowCount) throw offerError()
+    await notifyOffer(db,workspace,helpRequestId,userId)
+    return
+  }
+
+  if (command.type === 'acceptOffer' || command.type === 'rejectOffer') {
+    if (request.requesterId !== userId) throw new ApiError(404,'Help request was not found.')
+    if (command.type === 'rejectOffer') {
+      const { rowCount } = await db.query(`
+        update loopswap.quick_help_offers set status='rejected', responded_at=clock_timestamp()
+        where workspace_id=$1 and help_request_id=$2 and student_id=$3 and status='pending'`,
+      [workspace,helpRequestId,command.studentId])
+      if (!rowCount) throw new ApiError(409,'This offer is no longer pending.')
+      return
+    }
+    if (!request.hasTime) throw new ApiError(409,'This request has expired.')
+    if (request.claimed) throw new ApiError(409,'This request already has a helper.')
+    const { rows: [offer], rowCount } = await db.query<{ proposedFeeBdt: number | null }>(`
+      update loopswap.quick_help_offers set status='accepted', responded_at=clock_timestamp()
+      where workspace_id=$1 and help_request_id=$2 and student_id=$3 and status='pending'
+      returning proposed_fee_bdt "proposedFeeBdt"`, [workspace,helpRequestId,command.studentId])
+    if (!rowCount || !offer) throw new ApiError(409,'This offer is no longer pending.')
+    // Accepting an offer assigns the helper in one step: accepted claim, session, closed
+    // invitations, and every other pending offer cancelled — mirroring the claim path.
+    const { rows: [claim] } = await db.query<{ id: string }>(`
+      insert into loopswap.quick_help_claims(workspace_id,help_request_id,requester_id,helper_id,status,
+        proposed_fee_bdt,agreed_fee_bdt,fee_agreed_at)
+      values ($1,$2,$3,$4,'accepted',$5::integer,$5::integer,case when $5::integer is not null then clock_timestamp() end)
+      returning id`, [workspace,helpRequestId,userId,command.studentId,offer.proposedFeeBdt])
+    await db.query(`
+      insert into loopswap.quick_help_sessions(workspace_id,help_request_id,claim_id) values ($1,$2,$3)`,
+    [workspace,helpRequestId,claim.id])
+    await addQuickHelpEvent(db,workspace,helpRequestId,command.studentId,'claimed',claim.id)
+    await addQuickHelpEvent(db,workspace,helpRequestId,userId,'accepted',claim.id)
+    await closeInvitations(db,workspace,helpRequestId)
+    await closeOffers(db,workspace,helpRequestId,command.studentId)
+    await notifyOfferAccepted(db,workspace,helpRequestId,command.studentId)
+    return
   }
 
   if (command.type === 'claimRequest') {

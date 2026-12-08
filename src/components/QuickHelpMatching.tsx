@@ -44,6 +44,42 @@ export function HelperRecommendations({ recommendations, selection }: {
   </>
 }
 
+// Community fallback workflow: the student OFFERS help rather than claiming. Volunteer or
+// paid with a proposed fee, then the requester reviews offers and picks one helper.
+export function OfferControl({ request, connection }: { request: QuickHelpSummary; connection: QuickHelpConnection }) {
+  const [editing,setEditing] = useState(false)
+  const [fee,setFee] = useState('')
+  const paid = request.compensation !== 'free'
+  if (!paid) return <button className="action" disabled={!connection.writable} onClick={() =>
+    void connection.dispatch({ type: 'offerHelp', helpRequestId: request.id, proposedFeeBdt: null })
+  }>Offer volunteer help</button>
+  if (!editing) return <>
+    <button className="action" disabled={!connection.writable} onClick={() => setEditing(true)}>Offer help</button>
+    {request.compensation === 'paid' && <p className="meta">This is a paid request. You will propose your session fee.</p>}
+  </>
+  async function submit() {
+    const value = fee.trim() ? Number(fee) : null
+    if (fee.trim() && (!Number.isInteger(value) || value! < 1 || value! > 100000)) return
+    if (request.compensation === 'paid' && value === null) return
+    await connection.dispatch({ type: 'offerHelp', helpRequestId: request.id, proposedFeeBdt: value })
+  }
+  return <form className="coordination-panel" onSubmit={e => { e.preventDefault(); void submit() }}>
+    <h3>Offer to help</h3>
+    <p className="meta">{request.compensation === 'paid'
+      ? 'Propose a fee for this session in BDT.'
+      : 'Propose a fee, or leave empty to help as a volunteer.'}
+    {request.maxBudgetBdt !== null && ` The requester’s maximum budget is ৳${request.maxBudgetBdt}.`}
+    {' '}The requester reviews every offer and picks one helper.</p>
+    <label>Proposed fee in BDT{request.compensation === 'either' && ' (optional)'}
+      <input inputMode="numeric" pattern="[0-9]*" maxLength={6} value={fee} onChange={e => setFee(e.target.value)}
+        placeholder="150" required={request.compensation === 'paid'} /></label>
+    <button className="action" disabled={!connection.writable}>
+      {request.compensation === 'either' && !fee.trim() ? 'Offer volunteer help' : 'Offer help with fee proposal'}</button>
+    <button className="secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>
+    <p className="meta">LoopSwap does not process payments. Students arrange payments directly between themselves.</p>
+  </form>
+}
+
 export function ClaimControl({ request, connection, claim, invited = false }: {
   request: QuickHelpSummary; connection: QuickHelpConnection; claim: () => void; invited?: boolean
 }) {

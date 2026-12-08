@@ -72,6 +72,12 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
   }
   if (type === 'setAvailability') return { type, availability: availability(object(body.availability)) }
   if (type === 'readNotifications') return { type }
+  if (type === 'offerHelp') {
+    return { type, helpRequestId: id(body.helpRequestId), proposedFeeBdt: feeBdt(body.proposedFeeBdt, 'a proposed fee') }
+  }
+  if (type === 'acceptOffer' || type === 'rejectOffer') {
+    return { type, helpRequestId: id(body.helpRequestId), studentId: text(body.studentId,'a student',40) }
+  }
   if (type === 'cancelRequest' || type === 'declineInvitation') return { type, helpRequestId: id(body.helpRequestId) }
   if (type === 'inviteHelpers') {
     const { helperIds, responseMins = 30 } = body

@@ -167,3 +167,47 @@ it('expires unanswered guest invitations in order and validates who can be invit
     expect(readDemoQuickHelp(state,'Rafi',now).notifications).toHaveLength(1)
     expect(readDemoQuickHelp(state,'Nusrat',now).notifications ?? []).toEqual([])
   })
+
+it('falls back to community offers when no registered helper matches', () => {
+  const now = Date.now()
+  let state = seedQuickHelp(now)
+  const helpRequestId = 'cccccccc-0000-4000-8000-000000000001'
+  const draft = { title: 'Assembly help', description: 'Need help with assembly', topic: 'assembly', courseCode: null,
+    urgency: 'normal' as const, durationMins: 15 as const, meetingMode: 'online' as const,
+    availableFrom: new Date(now + 5 * 60_000).toISOString(), availableUntil: new Date(now + 90 * 60_000).toISOString(),
+    compensation: 'either' as const, maxBudgetBdt: 200, helpMode: 'volunteer' as const, defaultRateBdt: null }
+  state = changeDemoQuickHelp(state,'Khaled',{ type: 'createRequest', helpRequestId, request: draft },now)
+
+  // Nobody registered assembly: the request is public, and students can offer but not claim.
+  expect(readDemoQuickHelp(state,'Tanvir',now).discovery[0]).toMatchObject({ id: helpRequestId, canOffer: true })
+  expect(() => changeDemoQuickHelp(state,'Tanvir',{ type: 'claimRequest', helpRequestId, proposedFeeBdt: null },now)).toThrow()
+
+  state = changeDemoQuickHelp(state,'Tanvir',{ type: 'offerHelp', helpRequestId, proposedFeeBdt: null },now)
+  expect(() => changeDemoQuickHelp(state,'Tanvir',{ type: 'offerHelp', helpRequestId, proposedFeeBdt: null },now)).toThrow()
+  state = changeDemoQuickHelp(state,'Nusrat',{ type: 'offerHelp', helpRequestId, proposedFeeBdt: 120 },now)
+
+  // The requester reviews both offers and was notified about each.
+  const review = readDemoQuickHelp(state,'Khaled',now).requests.find(item => item.id === helpRequestId)!
+  expect(review.offers).toHaveLength(2)
+  expect(readDemoQuickHelp(state,'Khaled',now).notifications!.filter(note => note.kind === 'offer')).toHaveLength(2)
+  // The offerer sees their own pending offer.
+  expect(readDemoQuickHelp(state,'Tanvir',now).discovery[0]).toMatchObject({
+    canOffer: false, myOffer: { status: 'pending', proposedFeeBdt: null } })
+
+  state = changeDemoQuickHelp(state,'Khaled',{ type: 'rejectOffer', helpRequestId, studentId: 'Tanvir' },now)
+  state = changeDemoQuickHelp(state,'Khaled',{ type: 'acceptOffer', helpRequestId, studentId: 'Nusrat' },now)
+  const accepted = readDemoQuickHelp(state,'Khaled',now).requests.find(item => item.id === helpRequestId)!
+  expect(accepted).toMatchObject({ status: 'accepted', claim: { helperName: 'Nusrat', status: 'accepted', agreedFeeBdt: 120 } })
+  expect(accepted.offers!.map(item => item.status).sort()).toEqual(['accepted','rejected'])
+  expect(readDemoQuickHelp(state,'Nusrat',now).notifications![0]).toMatchObject({ kind: 'offer_accepted' })
+  expect(() => changeDemoQuickHelp(state,'Tanvir',{ type: 'offerHelp', helpRequestId, proposedFeeBdt: null },now)).toThrow()
+})
+
+it('keeps community offers closed while registered candidates exist', () => {
+  const now = Date.now()
+  const state = seedQuickHelp(now)
+  // The seeded javascript request has fitting helpers, so it never goes public.
+  const helpRequestId = state.requests[0].id
+  expect(readDemoQuickHelp(state,'Tanvir',now).discovery ?? []).toEqual([])
+  expect(() => changeDemoQuickHelp(state,'Tanvir',{ type: 'offerHelp', helpRequestId, proposedFeeBdt: null },now)).toThrow()
+})
