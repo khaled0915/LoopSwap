@@ -1,10 +1,11 @@
-import { HandHelping, MessageCircleQuestion, MessagesSquare, Repeat2 } from 'lucide-react'
+import { HandHelping, MessageCircleQuestion, MessagesSquare, Repeat2, UsersRound } from 'lucide-react'
 import type { CommunityPostType } from '../lib/communityContract'
 import type { Service } from '../lib/navigation'
 
 const services = [
   { id: 'exchange', label: 'Skill Exchange', detail: 'Offer a skill and ask for one in return.', icon: Repeat2 },
   { id: 'quick-help', label: 'Quick Help', detail: 'Ask for or offer one-way help on a specific problem.', icon: HandHelping },
+  { id: 'projects', label: 'Projects', detail: 'Publish a project and recruit teammates.', icon: UsersRound },
 ] as const
 const communityCreate = [
   { type: 'question', label: 'Ask Community', detail: 'Ask a question and accept one answer.', icon: MessageCircleQuestion },

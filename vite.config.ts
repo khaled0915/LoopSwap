@@ -6,6 +6,7 @@ import { createExchangeHandler } from './api/skill-exchange'
 import { createQuickHelpHandler } from './api/quick-help'
 import { createCommunityHandler } from './api/community'
 import { createLeaderboardHandler } from './api/leaderboard'
+import { createProjectsHandler } from './api/projects'
 
 function localExchange(mode: string): Plugin {
   const env = loadEnv(mode,process.cwd(),'')
@@ -13,6 +14,7 @@ function localExchange(mode: string): Plugin {
   const quickHelp = createQuickHelpHandler(() => env)
   const community = createCommunityHandler(() => env)
   const leaderboard = createLeaderboardHandler(() => env)
+  const projects = createProjectsHandler(() => env)
   const mount = (server: Pick<ViteDevServer,'middlewares'>) => {
     server.middlewares.use((req,res,next) => {
       const path = req.url?.split('?')[0]
@@ -20,6 +22,7 @@ function localExchange(mode: string): Plugin {
       else if (path === '/api/quick-help') void quickHelp(req,res)
       else if (path === '/api/community') void community(req,res)
       else if (path === '/api/leaderboard') void leaderboard(req,res)
+      else if (path === '/api/projects') void projects(req,res)
       else next()
     })
   }

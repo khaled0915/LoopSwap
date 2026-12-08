@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { activityLink, createLink, communitySections, exchangeSections, helpSections, type CommunitySection, type ExchangeSection, type HelpSection, type Route } from '../lib/navigation'
+import { activityLink, createLink, communitySections, exchangeSections, helpSections, projectSections, type CommunitySection, type ExchangeSection, type HelpSection, type ProjectSection, type Route } from '../lib/navigation'
 import { helpSection, isClosedHelp, ringSection } from '../lib/studentActivity'
 import type { QuickHelpRequestView } from '../lib/quickHelpContract'
 import type { Profile, Ring } from '../lib/skillExchange'
@@ -13,10 +13,11 @@ import { RingCard } from './Rings'
 const exchangeLabels: Record<ExchangeSection, string> = { posts: 'My Posts', invitations: 'Invitations', rings: 'Active Rings', history: 'Exchange History' }
 const helpLabels: Record<HelpSection, string> = { requests: 'My Requests', helping: 'Helping Others', sessions: 'Active Sessions', history: 'Help History' }
 const communityLabels: Record<CommunitySection, string> = { posts: 'My Posts', replies: 'My Replies' }
+const projectLabels: Record<ProjectSection, string> = { projects: 'My Projects', applications: 'My Applications', teams: 'My Teams' }
 
-export function Activity({ route, demo, profile, help, rings, requests, helpActor, community }: {
+export function Activity({ route, demo, profile, help, rings, requests, helpActor, community, projects }: {
   route: Extract<Route,{ page: 'activity' }>; demo: Demo; profile: Profile; help: QuickHelpConnection;
-  rings: Ring[]; requests: QuickHelpRequestView[]; helpActor: string; community?: ReactNode
+  rings: Ring[]; requests: QuickHelpRequestView[]; helpActor: string; community?: ReactNode; projects?: ReactNode
 }) {
   const { service, section, item } = route
   return <>
@@ -24,16 +25,20 @@ export function Activity({ route, demo, profile, help, rings, requests, helpActo
       <a className="secondary" aria-current={service === 'exchange' ? 'true' : undefined} href={activityLink('exchange','rings')}>Skill Exchange</a>
       <a className="secondary" aria-current={service === 'quick-help' ? 'true' : undefined} href={activityLink('quick-help','requests')}>Quick Help</a>
       <a className="secondary community-choice" aria-current={service === 'community' ? 'true' : undefined} href={activityLink('community','posts')}>Community Board</a>
+      <a className="secondary" aria-current={service === 'projects' ? 'true' : undefined} href={activityLink('projects','projects')}>Projects</a>
     </div>
     <div className="chips" role="group" aria-label={service === 'exchange' ? 'Swap activity' : service === 'community' ? 'Community activity' : 'Quick Help activity'}>
       {service === 'exchange' ? exchangeSections.map(value => <a key={value} className="secondary"
         aria-current={section === value ? 'true' : undefined} href={activityLink(service,value)}>{exchangeLabels[value]}</a>)
         : service === 'community' ? communitySections.map(value => <a key={value} className="secondary"
           aria-current={section === value ? 'true' : undefined} href={activityLink(service,value)}>{communityLabels[value]}</a>)
+        : service === 'projects' ? projectSections.map(value => <a key={value} className="secondary"
+          aria-current={section === value ? 'true' : undefined} href={activityLink(service,value)}>{projectLabels[value]}</a>)
         : helpSections.map(value => <a key={value} className="secondary" aria-current={section === value ? 'true' : undefined}
           href={activityLink(service,value)}>{helpLabels[value]}</a>)}
     </div>
     {service === 'community' ? community
+      : service === 'projects' ? projects
       : service === 'exchange' ? <ExchangeActivity demo={demo} profile={profile} rings={rings} section={section as ExchangeSection} item={item} />
       : <HelpActivity help={help} actor={helpActor} requests={requests} section={section as HelpSection} item={item} guest={demo.guest} />}
   </>

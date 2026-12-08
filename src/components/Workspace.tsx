@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { activityLink, createLink, exploreLink, useRoute, type CommunitySection } from '../lib/navigation'
+import { activityLink, createLink, exploreLink, useRoute, type CommunitySection, type ProjectSection } from '../lib/navigation'
 import { emptyProfileDetails, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
 import type { CommunityThread } from '../lib/communityContract'
 import type { QuickHelpDraft } from '../lib/quickHelpContract'
@@ -22,6 +22,9 @@ import { Post } from './Post'
 import { QuickHelpExplore, QuickHelpFeedback } from './QuickHelpExplore'
 import { defaultHelpDraft, QuickHelpPost, type HelpFormDraft } from './QuickHelpForms'
 import { QuickHelpNotifications, unreadNotifications } from './QuickHelpNotifications'
+import { ProjectNotifications, unreadProjectNotifications } from './ProjectNotifications'
+import { ProjectsPage } from './ProjectsPage'
+import type { ProjectsConnection } from '../lib/useProjects'
 import { QuickHelpDemoTools } from './QuickHelpPage'
 import { CommunityPage } from './CommunityPage'
 import { RequestModePicker } from './RequestModePicker'
@@ -30,8 +33,8 @@ import { StudentProfile } from './StudentProfile'
 const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
   engine: 'Engine & Demo', attention: 'Needs attention', leaderboard: 'Leaderboard' } as const
 
-export function Workspace({ demo, profile, identity, help, helpActor, communityToken, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
-  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; communityToken?: string; modeActions?: ReactNode;
+export function Workspace({ demo, profile, identity, help, helpActor, communityToken, projects, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
+  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; communityToken?: string; projects: ProjectsConnection & { demoState?: unknown }; modeActions?: ReactNode;
   profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; studentVerified?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
 }) {
   const { route,hash } = useRoute()
@@ -46,7 +49,14 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
   const rings = personalRings(demo.exchange,profile.id)
   const counts = activityCounts(rings,personal,helpActor)
   const ongoing = ongoingActivity(demo.exchange,rings,personal,helpActor)
-  const attention = ongoing.filter(item => item.attention)
+  const projectAttention = (projects.snapshot?.projects ?? []).flatMap(view => {
+    if (view.ownerId !== helpActor) return []
+    const waiting = view.applications.filter(item => item.status === 'pending').length
+    if (!waiting) return []
+    return [{ href: exploreLink('projects',view.id), label: `Review applications for “${view.title}”`,
+      detail: `${waiting} application${waiting === 1 ? '' : 's'} waiting`, attention: true }]
+  })
+  const attention = [...ongoing.filter(item => item.attention),...projectAttention]
   const details = profile.details ?? emptyProfileDetails
   const page = route.page
   const service = 'service' in route ? route.service : undefined
@@ -110,8 +120,12 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
     ? <CommunityPage key={hash} scope={scope} persona={helpActor} token={communityToken} page={page} item={item}
       section={page === 'activity' ? route.section as CommunitySection : undefined} fillHelp={fillHelp} />
     : null
+  const projectActivity = service === 'projects' && page === 'activity'
+    ? <ProjectsPage key={hash} connection={projects} viewerId={helpActor} page="activity" guest={demo.guest}
+      section={route.page === 'activity' ? route.section as ProjectSection : undefined} />
+    : null
 
-  return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length + unreadNotifications(help)}>
+  return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length + unreadNotifications(help) + unreadProjectNotifications(projects)}>
     <main aria-label={labels[page]}>
       <div className="mode-bar"><span>{demo.guest ? 'Judge demo' : demo.canRunDemo ? 'Showcase sandbox' : 'Campus Skill Exchange'}</span>{modeActions}</div>
       {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}
@@ -127,6 +141,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
         {attention.length ? <ActivityLinks items={attention} /> : <section className="surface"><h2>You’re caught up</h2>
           <p>Invitations and activities that need a response appear here.</p></section>}
         <QuickHelpNotifications connection={help} />
+        <ProjectNotifications connection={projects} />
       </>}
       {page === 'explore' && service === 'exchange' && (demo.ready
         ? <Explore key={item ?? 'browse'} demo={demo} profile={profile} draft={{ ...swap.value, offerSkill: suggestedOffer ?? swap.value.offerSkill }}
@@ -150,6 +165,10 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
         </section>
       </div>}
       {page === 'explore' && service === 'community' && community}
+      {page === 'explore' && service === 'projects' && <>
+        {!projects.ready && !projects.readError && <LoadingScreen label="Project Partner Finder" />}
+        {projects.ready && <ProjectsPage key={hash} connection={projects} viewerId={helpActor} page="explore" item={item} guest={demo.guest} />}
+      </>}
       {page === 'explore' && service === 'quick-help' && <>
         {resetHelp && <QuickHelpDemoTools connection={help} reset={resetHelp} />}
         {!help.ready && !help.readError && <LoadingScreen label="Quick Help discovery" />}
@@ -162,13 +181,15 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
           update={value => { if (draftEditable) swap.update(value) }} discard={swap.edited ? () => swap.clear() : undefined} />
       </>}
       {page === 'create' && service === 'community' && community}
+      {page === 'create' && service === 'projects' &&
+        <ProjectsPage key={hash} connection={projects} viewerId={helpActor} page="create" item={item} guest={demo.guest} />}
       {page === 'create' && service === 'quick-help' && <>
         {!quick.persistent && <p className="notice" role="status">Browser storage is unavailable. Keep this tab open to retain your draft.</p>}
         <QuickHelpPost connection={help} draft={quick.value} submit={submitHelp}
           update={value => { if (helpEditable) quick.update(value) }} discard={quick.edited ? () => quick.clear() : undefined} />
       </>}
       {page === 'activity' && <Activity route={route} demo={demo} profile={profile} help={help} rings={rings}
-        requests={personal} helpActor={helpActor} community={community} />}
+        requests={personal} helpActor={helpActor} community={community} projects={projectActivity} />}
       {page === 'leaderboard' && <Leaderboard guest={demo.guest} viewerId={profile.id} exchange={demo.exchange}
         requests={help.snapshot?.requests ?? []} demoHelp={demo.guest && help.demoState ? help.demoState.requests.flatMap(request =>
           request.session?.status === 'resolved' && request.claim?.status === 'accepted'
