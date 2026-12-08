@@ -28,7 +28,6 @@ function availability(data: FormData): QuickHelpAvailability {
     helpMode: mode === 'paid' || mode === 'both' ? mode : 'volunteer',
     defaultRateBdt: fee(data,'defaultRate'),
     description: field(data,'expertise') || undefined,
-    paused: data.get('paused') === 'on',
   }
 }
 
@@ -134,7 +133,6 @@ export function QuickHelpAvailabilityForm({ connection }: { connection: QuickHel
     <AvailabilityFields helper />
     <label>Your expertise (optional, shown to students)<input name="expertise" maxLength={280}
       placeholder="I finished OOP 1 with an A and can explain classes, inheritance and polymorphism." /></label>
-    <label className="check"><input type="checkbox" name="paused" /> Pause this listing — hidden from matching until resumed</label>
     <button className="action" disabled={!connection.writable}>Save availability</button>
     {saved && <p role="status">Availability saved.</p>}
   </form>
