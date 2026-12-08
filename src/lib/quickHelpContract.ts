@@ -12,8 +12,8 @@ export type QuickHelpAvailability = {
   availableFrom: string
   availableUntil: string
   helpMode: HelperMode
-  defaultRateBdt: number | null
-}
+  defaultRateBdt: number | null;
+  description?: string; paused?: boolean }
 
 export type QuickHelpDraft = QuickHelpAvailability & {
   title: string

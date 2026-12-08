@@ -38,6 +38,8 @@ function availability(input: Record<string, unknown>): QuickHelpAvailability {
     topic: text(input.topic,'a topic',48).toLowerCase(),
     courseCode: text(input.courseCode,'a course code',24,0).toUpperCase() || null,
     meetingMode, availableFrom, availableUntil,
+    description: text(input.description,'an expertise description',280,0) || undefined,
+    paused: input.paused === true,
     helpMode: mode, defaultRateBdt: rate,
   }
 }

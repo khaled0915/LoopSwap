@@ -26,7 +26,7 @@ const compensationFit = `(case q.compensation when 'free' then h.help_mode in ('
   when 'paid' then h.help_mode in ('paid','both') else true end)`
 const hardFit = `h.meeting_mode=q.meeting_mode and ${overlapsAvailability} and ${compensationFit}`
 const capabilityRows = `from loopswap.quick_help_capabilities h
-  where h.workspace_id=q.workspace_id and h.helper_id=$2 and ${hardFit} and ${newHelper}`
+  where h.workspace_id=q.workspace_id and h.helper_id=$2 and not h.paused and ${hardFit} and ${newHelper}`
 const aiVerdict = `coalesce((q.ai_analysis #>> array['verdicts',$2::text,'relevant'])::boolean,false)`
 const candidateVerdict = `coalesce((q.ai_analysis #>> array['verdicts',h.helper_id::text,'relevant'])::boolean,false)`
 const canHelp = `(exists (select 1 ${capabilityRows} and h.topic=q.topic)
@@ -127,7 +127,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
           join loopswap.profiles hp on hp.workspace_id=h.workspace_id and hp.user_id=h.helper_id
           left join loopswap.student_profile_details hd on hd.workspace_id=h.workspace_id and hd.user_id=h.helper_id
           where h.workspace_id=q.workspace_id and h.helper_id<>q.requester_id
-            and h.meeting_mode=q.meeting_mode and ${overlapsAvailability} and ${newHelper} and ${compensationFit}
+            and not h.paused and h.meeting_mode=q.meeting_mode and ${overlapsAvailability} and ${newHelper} and ${compensationFit}
             and (h.topic=q.topic or ${candidateVerdict})
           order by h.helper_id, (h.topic=q.topic) desc, same_course desc, time_overlap desc
         ) ranked
@@ -153,7 +153,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
   const { rows: availability } = await db.query<WithDates<QuickHelpAvailability>>(`
     select topic, course_code "courseCode", meeting_mode "meetingMode",
       available_from "availableFrom", available_until "availableUntil",
-      help_mode "helpMode", default_rate_bdt "defaultRateBdt"
+      help_mode "helpMode", default_rate_bdt "defaultRateBdt", description, paused
     from loopswap.quick_help_capabilities
     where workspace_id=$1 and helper_id=$2 and available_until>now()
     order by topic,meeting_mode`, [workspace,userId])
@@ -170,14 +170,14 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
   if (!await recordRequest(db,userId,requestId,{ quickHelp: command })) return
 
   if (command.type === 'setAvailability') {
-    const { topic, courseCode, meetingMode, availableFrom, availableUntil, helpMode, defaultRateBdt } = command.availability
+    const { topic, courseCode, meetingMode, availableFrom, availableUntil, helpMode, defaultRateBdt, description, paused } = command.availability
     const { rowCount } = await db.query(`
-      insert into loopswap.quick_help_capabilities(workspace_id,helper_id,topic,course_code,meeting_mode,available_from,available_until,help_mode,default_rate_bdt)
-      select $1,$2,$3,$4,$5,$6,$7::timestamptz,$8,$9 where $7::timestamptz>now()
+      insert into loopswap.quick_help_capabilities(workspace_id,helper_id,topic,course_code,meeting_mode,available_from,available_until,help_mode,default_rate_bdt,description,paused)
+      select $1,$2,$3,$4,$5,$6,$7::timestamptz,$8,$9,$10,$11 where $7::timestamptz>now()
       on conflict(workspace_id,helper_id,topic,meeting_mode) do update set
         course_code=excluded.course_code,available_from=excluded.available_from,available_until=excluded.available_until,
-        help_mode=excluded.help_mode,default_rate_bdt=excluded.default_rate_bdt`,
-    [workspace,userId,topic,courseCode,meetingMode,availableFrom,availableUntil,helpMode,defaultRateBdt])
+        help_mode=excluded.help_mode,default_rate_bdt=excluded.default_rate_bdt,description=excluded.description,paused=excluded.paused`,
+    [workspace,userId,topic,courseCode,meetingMode,availableFrom,availableUntil,helpMode,defaultRateBdt,description ?? null,paused ?? false])
     if (!rowCount) throw new ApiError(400,'Choose a future end time.')
     await ensureAiAnalysis(db,workspace,geminiApiKey).catch(() => undefined)
     return

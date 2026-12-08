@@ -129,7 +129,9 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
       <QuickHelpAvailabilityForm connection={connection} />
       {!!snapshot?.availability.length && <ul className="help-list">
         {snapshot.availability.map(item => <li key={item.topic + ':' + item.meetingMode} className="meta">
-          {skillLabel(item.topic)} · {item.meetingMode === 'online' ? 'Online' : 'On campus'} · Until {formatDhaka(item.availableUntil)}
+          {skillLabel(item.topic)}{item.helpMode !== 'volunteer' ? ` · ${item.helpMode === 'paid' ? 'Paid' : 'Free or paid'}${item.defaultRateBdt ? ' ৳' + item.defaultRateBdt : ''}` : ' · Volunteer'} · {item.meetingMode === 'online' ? 'Online' : 'On campus'} · Until {formatDhaka(item.availableUntil)}
+          {item.paused && <strong> · PAUSED — hidden from matching</strong>}
+          {item.description && <span className="availability-note"> · {item.description}</span>}
         </li>)}
       </ul>}
     </details>
