@@ -29,12 +29,13 @@ import { QuickHelpDemoTools } from './QuickHelpPage'
 import { CommunityPage } from './CommunityPage'
 import { RequestModePicker } from './RequestModePicker'
 import { StudentProfile } from './StudentProfile'
+import { AssistantWidget, type AssistantConnection } from './AssistantWidget'
 
 const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
   engine: 'Engine & Demo', attention: 'Needs attention', leaderboard: 'Leaderboard' } as const
 
-export function Workspace({ demo, profile, identity, help, helpActor, communityToken, projects, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
-  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; communityToken?: string; projects: ProjectsConnection & { demoState?: unknown }; modeActions?: ReactNode;
+export function Workspace({ demo, profile, identity, help, helpActor, communityToken, projects, assistant, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
+  demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; communityToken?: string; projects: ProjectsConnection & { demoState?: unknown }; assistant: AssistantConnection; modeActions?: ReactNode;
   profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; studentVerified?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
 }) {
   const { route,hash } = useRoute()
@@ -126,6 +127,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
     : null
 
   return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length + unreadNotifications(help) + unreadProjectNotifications(projects)}>
+    <AssistantWidget connection={assistant} />
     <main aria-label={labels[page]}>
       <div className="mode-bar"><span>{demo.guest ? 'Judge demo' : demo.canRunDemo ? 'Showcase sandbox' : 'Campus Skill Exchange'}</span>{modeActions}</div>
       {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}

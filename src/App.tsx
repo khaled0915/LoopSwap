@@ -14,6 +14,8 @@ import { accountClient } from './lib/supabase'
 import { useAccount } from './lib/useAccount'
 import { useCampusExchange } from './lib/useCampusExchange'
 import { useDemoExchange } from './lib/useDemoExchange'
+import { useDemoAssistant } from './lib/demoAssistant'
+import { useAssistant } from './lib/useAssistant'
 import { useGuestProjects } from './lib/useGuestProjects'
 import { useGuestQuickHelp } from './lib/useGuestQuickHelp'
 import { useProjects } from './lib/useProjects'
@@ -32,6 +34,7 @@ function Guest({ leave }: { leave: () => void }) {
   const [persona,setPersona] = useState(() => personas.find(name => name === sessionValue('loopswap.persona')) ?? personas[0])
   const help = useGuestQuickHelp(persona)
   const projects = useGuestProjects(persona)
+  const assistant = useDemoAssistant(persona)
   const profile = demo.exchange.profiles.find(p => p.name === persona)
   if (!profile) return <AppFrame connection={demo}><main><DemoFeedback demo={demo} />
     {!demo.readError && <LoadingScreen label="demo" />}<button className="secondary" onClick={leave}>Exit demo</button>
@@ -50,7 +53,7 @@ function Guest({ leave }: { leave: () => void }) {
     }}>{personas.map(name => <option key={name}>{name}</option>)}</select>
     <ChevronDown size={13} aria-hidden="true" />
   </label><a className="avatar" href="#profile" aria-label="Open profile">{initials(profile.name)}</a></>
-  return <Workspace key={persona} demo={demo} profile={{ ...profile, details }} help={help} projects={projects} helpActor={persona} resetHelp={help.reset} identity={identity}
+  return <Workspace key={persona} demo={demo} profile={{ ...profile, details }} help={help} projects={projects} assistant={assistant} helpActor={persona} resetHelp={help.reset} identity={identity}
     modeActions={<button className="secondary" onClick={leave}>Exit demo</button>} />
 }
 
@@ -58,6 +61,7 @@ function Campus({ session, enterDemo }: { session: Session; enterDemo: () => voi
   const campus = useCampusExchange(session.access_token)
   const help = useQuickHelp(session.access_token,!!campus.profile)
   const projects = useProjects(session.access_token,!!campus.profile)
+  const assistant = useAssistant(session.access_token,!!campus.profile)
   const [name,setName] = useState(() => typeof session.user.user_metadata.display_name === 'string'
     ? session.user.user_metadata.display_name.slice(0,40) : '')
   const [signingOut,setSigningOut] = useState(false)
@@ -71,7 +75,7 @@ function Campus({ session, enterDemo }: { session: Session; enterDemo: () => voi
     finally { setSigningOut(false) }
   }}>Sign out</button>{signOutError && <p role="alert">{signOutError}</p>}</>
   const tryDemo = <button className="secondary" onClick={enterDemo}>Try Demo</button>
-  if (campus.profile) return <Workspace key={campus.profile.id} demo={campus} profile={campus.profile} help={help} projects={projects}
+  if (campus.profile) return <Workspace key={campus.profile.id} demo={campus} profile={campus.profile} help={help} projects={projects} assistant={assistant}
     communityToken={session.access_token}
     helpActor={campus.profile.id} studentVerified={!!session.user.email_confirmed_at && isStudentEmail(session.user.email)}
     saveProfile={change => campus.dispatch(change)}

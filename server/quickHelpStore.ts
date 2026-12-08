@@ -19,7 +19,7 @@ type RequestForClaim = { requesterId: string; hasTime: boolean; eligible: boolea
 type RequestRow = Omit<QuickHelpRequestView, 'session' | 'pastSessions'>
 type SessionRow = QuickHelpPastSession & { helpRequestId: string; archived: boolean }
 
-const hasTime = 'q.available_until >= greatest(q.available_from, now()) + make_interval(mins => q.duration_mins)'
+export const quickHelpHasTime = 'q.available_until >= greatest(q.available_from, now()) + make_interval(mins => q.duration_mins)'
 const overlapsAvailability = `least(h.available_until,q.available_until) >=
   greatest(h.available_from,q.available_from,now()) + make_interval(mins => q.duration_mins)`
 const previousRelay = (helperId: 'h.helper_id' | '$2') => `exists (select 1 from loopswap.quick_help_claims previous
@@ -35,18 +35,18 @@ const aiVerdict = `coalesce((q.ai_analysis #>> array['verdicts',$2::text,'releva
 const candidateVerdict = `coalesce((q.ai_analysis #>> array['verdicts',h.helper_id::text,'relevant'])::boolean,false)`
 const canHelp = `(exists (select 1 ${capabilityRows} and h.topic=q.topic)
   or (exists (select 1 ${capabilityRows}) and ${aiVerdict}))`
-const candidateFit = `h.workspace_id=q.workspace_id and h.helper_id<>q.requester_id
+export const quickHelpCandidateFit = `h.workspace_id=q.workspace_id and h.helper_id<>q.requester_id
   and not h.paused and h.meeting_mode=q.meeting_mode and ${overlapsAvailability} and ${newHelper} and ${compensationFit}
   and (h.topic=q.topic or ${candidateVerdict})`
 // There is no open pool: a request is only ever visible to its requester, the helper
 // whose invitation is currently active, and students already involved in its sessions.
-const canClaim = `q.cancelled_at is null and q.requester_id<>$2 and ${hasTime}
+const canClaim = `q.cancelled_at is null and q.requester_id<>$2 and ${quickHelpHasTime}
   and ${viewerActiveInvitation} and ${canHelp}`
 // The fallback route: with no live queue and no invitable registered candidates left, the
 // request is open to the community. Declined helpers drop out of the candidate set, so a
 // fully declined queue falls back on its own.
-const candidateExists = `exists (select 1 from loopswap.quick_help_capabilities h where ${candidateFit} and ${neverInvited})`
-const community = communityVisible(candidateExists, hasTime)
+const candidateExists = `exists (select 1 from loopswap.quick_help_capabilities h where ${quickHelpCandidateFit} and ${neverInvited})`
+const community = communityVisible(candidateExists, quickHelpHasTime)
 const viewerOffered = `exists (select 1 from loopswap.quick_help_offers o
   where o.workspace_id=q.workspace_id and o.help_request_id=q.id and o.student_id=$2)`
 const viewerAnsweredInvitation = `exists (select 1 from loopswap.quick_help_invitations i
@@ -118,7 +118,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
       q.compensation, q.max_budget_bdt "maxBudgetBdt",
       case when q.requester_id=$2 or (c.helper_id=$2 and c.status='accepted') then q.description end description,
       case when q.cancelled_at is not null then 'cancelled' when s.status='resolved' then 'resolved'
-        when c.status='accepted' then 'accepted' when not (${hasTime}) then 'expired'
+        when c.status='accepted' then 'accepted' when not (${quickHelpHasTime}) then 'expired'
         when c.status='pending' then 'claimed' else 'open' end status,
       (${canClaim}) "canClaim", (relay.handoff_note is not null) relayed,
       case when q.requester_id=$2 or (c.helper_id=$2 and c.status='accepted') then relay.handoff_note end "handoffNote",
@@ -128,7 +128,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
         'proposedFeeBdt', c.proposed_fee_bdt, 'agreedFeeBdt', c.agreed_fee_bdt, 'feeAgreedAt', c.fee_agreed_at,
         'feeRevisionBdt', c.fee_revision_bdt, 'feeRevisionBy', c.fee_revision_by
       ) end claim,
-      case when q.requester_id=$2 and q.cancelled_at is null and c.id is null and ${hasTime} then coalesce((
+      case when q.requester_id=$2 and q.cancelled_at is null and c.id is null and ${quickHelpHasTime} then coalesce((
         select jsonb_agg(jsonb_build_object('id', ranked.id, 'name', ranked.name, 'program', ranked.program,
             'faculty', ranked.faculty, 'reasons', ranked.reasons, 'helpMode', ranked.help_mode,
             'defaultRateBdt', ranked.default_rate_bdt, 'semantic', not ranked.exact,
@@ -146,7 +146,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
           from loopswap.quick_help_capabilities h
           join loopswap.profiles hp on hp.workspace_id=h.workspace_id and hp.user_id=h.helper_id
           left join loopswap.student_profile_details hd on hd.workspace_id=h.workspace_id and hd.user_id=h.helper_id
-          where ${candidateFit} and ${neverInvited}
+          where ${quickHelpCandidateFit} and ${neverInvited}
           order by h.helper_id, (h.topic=q.topic) desc, same_course desc, time_overlap desc
         ) ranked
       ),'[]'::jsonb) else '[]'::jsonb end recommendations,
@@ -259,7 +259,7 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
     select q.requester_id "requesterId", q.cancelled_at is not null cancelled,
       q.compensation, q.max_budget_bdt "maxBudgetBdt", q.topic, q.meeting_mode "meetingMode",
       q.available_from "availableFrom", q.available_until "availableUntil", q.duration_mins "durationMins",
-      ${hasTime} as "hasTime", ${canHelp} as eligible, ${previousRelay('$2')} "relayedBefore",
+      ${quickHelpHasTime} as "hasTime", ${canHelp} as eligible, ${previousRelay('$2')} "relayedBefore",
       ${viewerWindowOpen} "windowOpen", ${liveQueue} "liveQueue", (${candidateExists}) "candidateExists",
       exists (select 1 from loopswap.quick_help_claims active where active.workspace_id=q.workspace_id
         and active.help_request_id=q.id and active.status in ('pending','accepted')) claimed
@@ -294,7 +294,7 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
     if (request.requesterId !== userId) throw new ApiError(404,'Help request was not found.')
     if (!request.hasTime) throw new ApiError(409,'This request has expired.')
     if (request.claimed) throw new ApiError(409,'Answer the current helper before inviting others.')
-    return inviteHelpers(db,workspace,helpRequestId,command.helperIds,command.responseMins,candidateFit)
+    return inviteHelpers(db,workspace,helpRequestId,command.helperIds,command.responseMins,quickHelpCandidateFit)
   }
 
   if (command.type === 'offerHelp') {
