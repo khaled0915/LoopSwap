@@ -1,5 +1,5 @@
-import type { InvitationStatus, QuickHelpAvailability, QuickHelpCommand, QuickHelpDraft, QuickHelpEvent, QuickHelpPastSession,
-  QuickHelpRequestView, QuickHelpSession, QuickHelpSessionCommand } from './quickHelpContract.js'
+import type { InvitationStatus, QuickHelpAvailability, QuickHelpCommand, QuickHelpDraft, QuickHelpEvent, QuickHelpNotification,
+  QuickHelpPastSession, QuickHelpRequestView, QuickHelpSession, QuickHelpSessionCommand } from './quickHelpContract.js'
 import { quickHelpSummary, type QuickHelpSummary } from './quickHelpContract.js'
 import { quickHelpCommand } from './quickHelpInput.js'
 import { quickHelpStep } from './quickHelpRules.js'
@@ -15,7 +15,10 @@ type DemoRequest = QuickHelpDraft & {
   // Optional because demos saved on this device before invitations existed have no list.
   invitations?: DemoInvitation[]
 }
-export type DemoQuickHelpState = { requests: DemoRequest[]; availability: Partial<Record<DemoPersona, QuickHelpAvailability[]>> }
+// userId/invitationId/deliverAfter are delivery bookkeeping; readers only ever see the shared shape.
+type DemoNotification = QuickHelpNotification & { userId: DemoPersona; invitationId?: string; deliverAfter: string }
+export type DemoQuickHelpState = { requests: DemoRequest[]; availability: Partial<Record<DemoPersona, QuickHelpAvailability[]>>;
+  notifications?: DemoNotification[] }
 
 const minute = 60_000
 const sameCapability = (a: QuickHelpAvailability,b: QuickHelpAvailability) => a.topic === b.topic && a.meetingMode === b.meetingMode
@@ -106,6 +109,22 @@ function closeInvitations(request: DemoRequest, now: number) {
     ? { ...item, status: Date.parse(item.respondBy) <= now ? 'expired' as const : 'cancelled' as const } : item)
 }
 
+// Mirrors the server: re-chained windows move undelivered invitation notifications with them.
+function mirrorDelivery(state: DemoQuickHelpState, invitations: DemoInvitation[], now: number): DemoQuickHelpState {
+  const windows = new Map(invitations.map(item => [item.id, item.activateAfter ?? item.respondBy]))
+  if (!state.notifications) return state
+  return { ...state, notifications: state.notifications.map(note =>
+    note.kind === 'invitation' && note.invitationId && windows.has(note.invitationId) && Date.parse(note.deliverAfter) > now
+      ? { ...note, deliverAfter: windows.get(note.invitationId)! } : note) }
+}
+
+// Mirrors the server: invitations cancelled before their window never surface as notifications.
+function dropUndelivered(state: DemoQuickHelpState, requestId: string, now: number): DemoQuickHelpState {
+  if (!state.notifications) return state
+  return { ...state, notifications: state.notifications.filter(note =>
+    !(note.helpRequestId === requestId && note.kind === 'invitation' && Date.parse(note.deliverAfter) > now)) }
+}
+
 export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona, now = Date.now()) {
   const requests: QuickHelpRequestView[] = []
   const discovery: QuickHelpSummary[] = []
@@ -143,7 +162,14 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
         position: item.position, status: shownStatus(item,claimActive,now), respondBy: item.respondBy })) : [],
       session: (own || helping) && session && claim ? { ...session, sharedWindow: sharedWindow(state,request,claim.helperName,now) } : null })
   }
-  return { requests, discovery, availability: (state.availability[actor] ?? []).filter(item => Date.parse(item.availableUntil) > now) }
+  const notifications: QuickHelpNotification[] = (state.notifications ?? [])
+    .filter(note => note.userId === actor && Date.parse(note.deliverAfter) <= now)
+    .map((note,index) => ({ note,index }))
+    .sort((a,b) => b.note.createdAt.localeCompare(a.note.createdAt) || b.index - a.index)
+    .map(item => item.note).slice(0,20)
+    .map(({ userId: _user, invitationId: _invite, deliverAfter: _deliver, ...note }) => note)
+  return { requests, discovery, availability: (state.availability[actor] ?? []).filter(item => Date.parse(item.availableUntil) > now),
+    notifications }
 }
 
 function updateSession(state: DemoQuickHelpState, request: DemoRequest, actor: DemoPersona,
@@ -220,6 +246,16 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
     const previous = state.availability[actor]?.filter(item => !sameCapability(item,availability)) ?? []
     return { ...state, availability: { ...state.availability, [actor]: [...previous,availability] } }
   }
+  if (command.type === 'readNotifications') {
+    return { ...state, notifications: state.notifications?.map(note =>
+      note.userId === actor && !note.read && Date.parse(note.deliverAfter) <= now ? { ...note, read: true } : note) }
+  }
+  const tell = (next: DemoQuickHelpState, notes: Omit<DemoNotification,'id' | 'createdAt' | 'read'>[]): DemoQuickHelpState =>
+    notes.length ? { ...next, notifications: [...(next.notifications ?? []),
+      ...notes.map(note => ({ ...note, id: uuid(), createdAt: iso(now), read: false }))] } : next
+  const notice = (userId: DemoPersona, kind: DemoNotification['kind'], title: string, requestId: string, body: string,
+    deliverAfter: string, invitationId?: string): Omit<DemoNotification,'id' | 'createdAt' | 'read'> =>
+    ({ userId, kind, title, helpRequestId: requestId, body, deliverAfter, invitationId })
   const request = state.requests.find(item => item.id === command.helpRequestId)
   if (command.type === 'createRequest') {
     if (request) throw new Error('That help request was already posted.')
@@ -248,10 +284,12 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
     if (fee !== null && request.maxBudgetBdt !== null && fee > request.maxBudgetBdt) {
       throw new Error('Your proposed fee is above the requester budget.')
     }
-    return replace({ ...request, claim: { id: uuid(), helperId: actor, helperName: actor, status: 'pending', claimedAt: iso(now),
+    return tell(replace({ ...request, claim: { id: uuid(), helperId: actor, helperName: actor, status: 'pending', claimedAt: iso(now),
       proposedFeeBdt: fee, agreedFeeBdt: null, feeAgreedAt: null, feeRevisionBdt: null, feeRevisionBy: null },
       invitations: request.invitations?.map(item => item.helperName === actor && item.status === 'pending'
-        ? { ...item, status: 'accepted' as const } : item) })
+        ? { ...item, status: 'accepted' as const } : item) }),
+    [notice(request.requesterName,'accepted',`${actor} accepted your invitation`,request.id,request.title,iso(now),
+      invitationFor(request,actor)?.id)])
   }
   if (command.type === 'inviteHelpers') {
     if (!own || claim || Date.parse(request.availableUntil) - now < request.durationMins * minute) {
@@ -274,34 +312,41 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
     // Re-invited helpers keep no old row: their fresh invitation replaces it.
     const fresh = sent.filter(item => !picked.includes(item.helperName))
     const base = Math.max(0,...sent.map(item => item.position))
-    return replace({ ...request, invitations: [...fresh,...picked.map((helperName,index) => ({ id: uuid(), helperName,
+    const rows = picked.map((helperName,index) => ({ id: uuid(), helperName,
       position: base + index + 1, status: 'pending' as const, responseMins: command.responseMins,
       activateAfter: iso(now + index * command.responseMins * minute),
-      respondBy: iso(now + (index + 1) * command.responseMins * minute) }))] })
+      respondBy: iso(now + (index + 1) * command.responseMins * minute) }))
+    return tell(replace({ ...request, invitations: [...fresh,...rows] }),
+      rows.map(row => notice(row.helperName,'invitation',`${actor} invited you to help`,request.id,request.title,row.activateAfter,row.id)))
   }
   if (command.type === 'declineInvitation') {
     const invite = invitationFor(request,actor)
     if (!invite || shownStatus(invite,!!claim,now) !== 'pending') throw new Error('This invitation is no longer waiting for your answer.')
     // A decline frees the queue early, so the remaining helpers move up right away.
     const answered = request.invitations?.map(item => item === invite ? { ...item, status: 'declined' as const } : item) ?? []
-    return replace({ ...request, invitations: rechain(answered,now,now) })
+    const chained = rechain(answered,now,now)
+    return mirrorDelivery(tell(replace({ ...request, invitations: chained }),
+      [notice(request.requesterName,'declined',`${actor} declined your invitation`,request.id,request.title,iso(now),invite.id)]),chained,now)
   }
   if (command.type === 'cancelRequest') {
     if (!own || session?.status === 'resolved') throw new Error('This request cannot be cancelled.')
     const pastSessions = claim && session ? [{ claimId: claim.id, helperName: claim.helperName,
       session: { ...session, status: 'cancelled' as const, history: [...session.history,event('cancelled',now)] } },...request.pastSessions] : request.pastSessions
-    return replace({ ...request, cancelled: true, session: null, claim: null, pastSessions, invitations: closeInvitations(request,now) })
+    return dropUndelivered(replace({ ...request, cancelled: true, session: null, claim: null, pastSessions,
+      invitations: closeInvitations(request,now) }),request.id,now)
   }
   if (command.type === 'acceptClaim' || command.type === 'declineClaim') {
     if (!own || !claim || claim.id !== command.claimId || claim.status !== 'pending') throw new Error('This claim is no longer pending.')
     // Passing on this helper hands the request to the next one in the queue.
-    if (command.type === 'declineClaim') return replace({ ...request, claim: null,
-      invitations: rechain(request.invitations ?? [],now,Date.parse(claim.claimedAt)) })
+    if (command.type === 'declineClaim') {
+      const chained = rechain(request.invitations ?? [],now,Date.parse(claim.claimedAt))
+      return mirrorDelivery(replace({ ...request, claim: null, invitations: chained }),chained,now)
+    }
     if (Date.parse(request.availableUntil) - now < request.durationMins * minute) throw new Error('This request has expired.')
-    return replace({ ...request, claim: { ...claim, status: 'accepted', agreedFeeBdt: claim.proposedFeeBdt,
+    return dropUndelivered(replace({ ...request, claim: { ...claim, status: 'accepted', agreedFeeBdt: claim.proposedFeeBdt,
       feeAgreedAt: claim.proposedFeeBdt !== null ? iso(now) : null }, invitations: closeInvitations(request,now),
       session: { status: 'awaiting_meetup', meetup: null,
-      sharedWindow: null, messages: [], history: [event('claimed',Date.parse(claim.claimedAt)),event('accepted',now)] } })
+      sharedWindow: null, messages: [], history: [event('claimed',Date.parse(claim.claimedAt)),event('accepted',now)] } }),request.id,now)
   }
   return replace(updateSession(state,request,actor,command,now))
 }

@@ -13,5 +13,5 @@ export function useQuickHelp(token: string, enabled: boolean) {
 }
 
 export type QuickHelpConnection = Omit<ReturnType<typeof useQuickHelp>, 'snapshot'> & {
-  snapshot?: Pick<QuickHelpSnapshot, 'requests' | 'availability' | 'discovery'>
+  snapshot?: Pick<QuickHelpSnapshot, 'requests' | 'availability' | 'discovery' | 'notifications'>
 }

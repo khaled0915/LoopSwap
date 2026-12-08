@@ -165,12 +165,20 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
     from loopswap.quick_help_capabilities
     where workspace_id=$1 and helper_id=$2 and available_until>now()
     order by topic,meeting_mode`, [workspace,userId])
+  const { rows: notificationRows } = await db.query<{ id: string; helpRequestId: string;
+    kind: 'invitation' | 'accepted' | 'declined'; title: string; body: string; createdAt: Date; read: boolean }>(`
+    select n.id, n.help_request_id "helpRequestId", n.kind, n.title, n.body, n.created_at "createdAt",
+      n.read_at is not null read
+    from loopswap.quick_help_notifications n
+    where n.workspace_id=$1 and n.user_id=$2 and n.deliver_after<=now()
+    order by n.created_at desc, n.id limit 20`, [workspace,userId])
   const views = requests.map(formatDates)
   return { workspace, requests: views.filter(row => row.requesterId === userId || row.claim || row.canClaim ||
     row.invitation?.status === 'pending' || sessions.has(row.id))
     .map(row => ({ ...row, ...(sessions.get(row.id) ?? { session: null, pastSessions: [] }) })),
     discovery: views.filter(row => row.requesterId !== userId && row.status === 'open').map(quickHelpSummary),
-    availability: availability.map(formatDates) }
+    availability: availability.map(formatDates),
+    notifications: notificationRows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() })) }
 }
 
 export async function writeQuickHelp(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: string) {
@@ -189,6 +197,13 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
     [workspace,userId,topic,courseCode,meetingMode,availableFrom,availableUntil,helpMode,defaultRateBdt,description ?? null,paused ?? false])
     if (!rowCount) throw new ApiError(400,'Choose a future end time.')
     await ensureAiAnalysis(db,workspace,geminiApiKey).catch(() => undefined)
+    return
+  }
+
+  if (command.type === 'readNotifications') {
+    await db.query(`
+      update loopswap.quick_help_notifications set read_at=now()
+      where workspace_id=$1 and user_id=$2 and read_at is null and deliver_after<=now()`, [workspace,userId])
     return
   }
 

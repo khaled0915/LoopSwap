@@ -50,6 +50,7 @@ export type QuickHelpSessionCommand = SessionTarget & (
 export type QuickHelpCommand =
   | { type: 'createRequest'; helpRequestId: string; request: QuickHelpDraft }
   | { type: 'setAvailability'; availability: QuickHelpAvailability }
+  | { type: 'readNotifications' }
   | { type: 'claimRequest'; helpRequestId: string; proposedFeeBdt: number | null }
   | { type: 'cancelRequest'; helpRequestId: string }
   | { type: 'inviteHelpers'; helpRequestId: string; helperIds: string[]; responseMins: InvitationWindow }
@@ -100,11 +101,24 @@ export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   pastSessions: QuickHelpPastSession[]
 }
 
+// A persistent record of something that happened, delivered once deliver_after passes.
+// Unlike attention items these survive state changes, so the feed is honest history.
+export type QuickHelpNotification = {
+  id: string
+  helpRequestId: string
+  kind: 'invitation' | 'accepted' | 'declined'
+  title: string
+  body: string
+  createdAt: string
+  read: boolean
+}
+
 export type QuickHelpSnapshot = {
   workspace: CampusSnapshot['workspace']
   requests: QuickHelpRequestView[]
   availability: QuickHelpAvailability[]
   discovery?: QuickHelpSummary[]
+  notifications?: QuickHelpNotification[]
 }
 
 export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'requesterProgram' |

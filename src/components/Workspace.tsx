@@ -21,6 +21,7 @@ import { ActivityLinks, Home } from './Home'
 import { Post } from './Post'
 import { QuickHelpExplore, QuickHelpFeedback } from './QuickHelpExplore'
 import { defaultHelpDraft, QuickHelpPost, type HelpFormDraft } from './QuickHelpForms'
+import { QuickHelpNotifications, unreadNotifications } from './QuickHelpNotifications'
 import { QuickHelpDemoTools } from './QuickHelpPage'
 import { CommunityPage } from './CommunityPage'
 import { RequestModePicker } from './RequestModePicker'
@@ -110,7 +111,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
       section={page === 'activity' ? route.section as CommunitySection : undefined} fillHelp={fillHelp} />
     : null
 
-  return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length}>
+  return <AppFrame connection={demo} identity={identity} page={page} attention={attention.length + unreadNotifications(help)}>
     <main aria-label={labels[page]}>
       <div className="mode-bar"><span>{demo.guest ? 'Judge demo' : demo.canRunDemo ? 'Showcase sandbox' : 'Campus Skill Exchange'}</span>{modeActions}</div>
       {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}
@@ -125,6 +126,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
       {page === 'attention' && <>
         {attention.length ? <ActivityLinks items={attention} /> : <section className="surface"><h2>You’re caught up</h2>
           <p>Invitations and activities that need a response appear here.</p></section>}
+        <QuickHelpNotifications connection={help} />
       </>}
       {page === 'explore' && service === 'exchange' && (demo.ready
         ? <Explore key={item ?? 'browse'} demo={demo} profile={profile} draft={{ ...swap.value, offerSkill: suggestedOffer ?? swap.value.offerSkill }}

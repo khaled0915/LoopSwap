@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { displayIdentity, identityLine } from '../lib/authorIdentity'
 import { formatDhaka } from '../lib/dhakaTime'
 import { activityLink, exploreLink } from '../lib/navigation'
-import type { QuickHelpRequestView, QuickHelpSummary } from '../lib/quickHelpContract'
+import type { QuickHelpAvailability, QuickHelpRequestView, QuickHelpSummary } from '../lib/quickHelpContract'
 import { skillLabel } from '../lib/skillExchange'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { AuthorLine } from './AuthorLine'
@@ -112,6 +112,8 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
   const [filter,setFilter] = useState<typeof filters[number]>('All Requests')
   const [course,setCourse] = useState('')
   const [topic,setTopic] = useState('')
+  const [editingHelp,setEditingHelp] = useState<QuickHelpAvailability | null>(null)
+  const [savedNotice,setSavedNotice] = useState(false)
   const snapshot = connection.snapshot
   const now = Date.now()
   const requests = (snapshot?.discovery ?? snapshot?.requests.filter(request => request.canClaim) ?? [])
@@ -128,11 +130,15 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
   return <>
     <details className="surface">
       <summary>Offer help</summary><p>Add a topic and a time window so students can invite you to matching requests.</p>
-      <QuickHelpAvailabilityForm connection={connection} />
+      <QuickHelpAvailabilityForm key={editingHelp ? editingHelp.topic + ':' + editingHelp.meetingMode : 'new'}
+        connection={connection} editing={editingHelp}
+        done={saved => { setEditingHelp(null); if (saved) setSavedNotice(true) }} />
+      {savedNotice && !editingHelp && <p role="status">Availability saved.</p>}
       {!!snapshot?.availability.length && <ul className="help-list">
         {snapshot.availability.map(item => <li key={item.topic + ':' + item.meetingMode} className="meta">
           {skillLabel(item.topic)}{item.helpMode !== 'volunteer' ? ` · ${item.helpMode === 'paid' ? 'Paid' : 'Free or paid'}${item.defaultRateBdt ? ' ৳' + item.defaultRateBdt : ''}` : ' · Volunteer'} · {item.meetingMode === 'online' ? 'Online' : 'On campus'} · Until {formatDhaka(item.availableUntil)}
           {item.description && <span className="availability-note"> · {item.description}</span>}
+          {' '}<button className="inline-action" onClick={() => { setSavedNotice(false); setEditingHelp(item) }}>Edit</button>
         </li>)}
       </ul>}
     </details>

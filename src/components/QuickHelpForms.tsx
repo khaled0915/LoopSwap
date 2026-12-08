@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { QuickHelpAvailability, QuickHelpDraft } from '../lib/quickHelpContract'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
-import { fromDhakaInput } from '../lib/dhakaTime'
+import { fromDhakaInput, toDhakaInput } from '../lib/dhakaTime'
 
 type AvailabilityInput = { topic: string; courseCode: string; meetingMode: QuickHelpAvailability['meetingMode']; from: string; until: string }
 export type HelpFormDraft = AvailabilityInput & Pick<QuickHelpDraft,'title' | 'description' | 'urgency' | 'durationMins'> & {
@@ -31,8 +31,9 @@ function availability(data: FormData): QuickHelpAvailability {
   }
 }
 
-function AvailabilityFields({ helper = false, value, change }: {
+function AvailabilityFields({ helper = false, value, change, helperValue, helperChange }: {
   helper?: boolean; value?: AvailabilityInput; change?: (patch: Partial<AvailabilityInput>) => void
+  helperValue?: HelperModeInput; helperChange?: (patch: Partial<HelperModeInput>) => void
 }) {
   return <>
     <div className="form-grid">
@@ -49,20 +50,23 @@ function AvailabilityFields({ helper = false, value, change }: {
       onChange={e => change?.({ from: e.target.value })} /></label>
     <label>Available until (Dhaka time)<input name="until" type="datetime-local" required value={value?.until}
       onChange={e => change?.({ until: e.target.value })} /></label>
-    {helper && <HelperModeFields />}
+    {helper && <HelperModeFields value={helperValue} change={helperChange} />}
   </>
 }
 
-function HelperModeFields() {
-  const [mode,setMode] = useState('volunteer')
+type HelperModeInput = { helpMode: string; defaultRate: string }
+
+function HelperModeFields({ value, change }: { value?: HelperModeInput; change?: (patch: Partial<HelperModeInput>) => void }) {
   return <>
-    <label>Do you help for free or for a fee?<select name="helpMode" value={mode} onChange={e => setMode(e.target.value)}>
+    <label>Do you help for free or for a fee?<select name="helpMode" value={value?.helpMode ?? 'volunteer'}
+      onChange={e => change?.({ helpMode: e.target.value })}>
       <option value="volunteer">Volunteer help — free</option>
       <option value="paid">Paid help — I charge a fee</option>
       <option value="both">Both — depends on the request</option>
     </select></label>
-    {mode !== 'volunteer' && <label>Default session fee in BDT (optional)
-      <input name="defaultRate" inputMode="numeric" pattern="[0-9]*" maxLength={6} placeholder="150" />
+    {(value?.helpMode ?? 'volunteer') !== 'volunteer' && <label>Default session fee in BDT (optional)
+      <input name="defaultRate" inputMode="numeric" pattern="[0-9]*" maxLength={6} placeholder="150"
+        value={value?.defaultRate ?? ''} onChange={e => change?.({ defaultRate: e.target.value })} />
     </label>}
   </>
 }
@@ -119,21 +123,41 @@ export function QuickHelpPost({ connection, draft, update, submit, discard }: {
   </>
 }
 
-export function QuickHelpAvailabilityForm({ connection }: { connection: QuickHelpConnection }) {
+type AvailabilityFormState = AvailabilityInput & HelperModeInput & { expertise: string }
+const blankAvailability: AvailabilityFormState = { topic: '', courseCode: '', meetingMode: 'online', from: '', until: '',
+  helpMode: 'volunteer', defaultRate: '', expertise: '' }
+
+function stateFromListing(item: QuickHelpAvailability): AvailabilityFormState {
+  return { topic: item.topic, courseCode: item.courseCode ?? '', meetingMode: item.meetingMode,
+    from: toDhakaInput(Date.parse(item.availableFrom)), until: toDhakaInput(Date.parse(item.availableUntil)),
+    helpMode: item.helpMode, defaultRate: item.defaultRateBdt ? String(item.defaultRateBdt) : '', expertise: item.description ?? '' }
+}
+
+export function QuickHelpAvailabilityForm({ connection, editing, done }: {
+  connection: QuickHelpConnection; editing?: QuickHelpAvailability | null; done?: (saved: boolean) => void
+}) {
   const [saved,setSaved] = useState(false)
+  const [fields,setFields] = useState<AvailabilityFormState>(() => editing ? stateFromListing(editing) : blankAvailability)
+  const update = (patch: Partial<AvailabilityFormState>) => { setSaved(false); setFields(current => ({ ...current,...patch })) }
   return <form onSubmit={async e => {
     e.preventDefault()
     setSaved(false)
     const form = e.currentTarget
     if (await connection.dispatch({ type: 'setAvailability', availability: availability(new FormData(form)) })) {
-      form.reset()
+      setFields(blankAvailability)
       setSaved(true)
+      // Finishing an edit remounts this form, so the parent confirms the save instead.
+      if (editing) done?.(true)
     }
   }}>
-    <AvailabilityFields helper />
+    {editing && <p className="meta">Editing <b>{editing.topic}</b> · {editing.meetingMode === 'online' ? 'Online' : 'On campus'} — saving updates this listing.
+      Changing the topic or meeting mode adds a separate listing instead.</p>}
+    <AvailabilityFields helper value={fields} change={update} helperValue={fields} helperChange={update} />
     <label>Your expertise (optional, shown to students)<input name="expertise" maxLength={280}
-      placeholder="I finished OOP 1 with an A and can explain classes, inheritance and polymorphism." /></label>
-    <button className="action" disabled={!connection.writable}>Save availability</button>
+      placeholder="I finished OOP 1 with an A and can explain classes, inheritance and polymorphism."
+      value={fields.expertise} onChange={e => update({ expertise: e.target.value })} /></label>
+    <button className="action" disabled={!connection.writable}>{editing ? 'Update availability' : 'Save availability'}</button>
+    {editing && done && <button className="secondary" type="button" onClick={() => done(false)}>Cancel editing</button>}
     {saved && <p role="status">Availability saved.</p>}
   </form>
 }

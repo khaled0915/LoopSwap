@@ -71,6 +71,7 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
     } }
   }
   if (type === 'setAvailability') return { type, availability: availability(object(body.availability)) }
+  if (type === 'readNotifications') return { type }
   if (type === 'cancelRequest' || type === 'declineInvitation') return { type, helpRequestId: id(body.helpRequestId) }
   if (type === 'inviteHelpers') {
     const { helperIds, responseMins = 30 } = body

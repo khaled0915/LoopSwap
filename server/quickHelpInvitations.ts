@@ -63,6 +63,29 @@ async function rechain(db: PoolClient, workspace: Workspace, requestId: string, 
         respond_by=now() + make_interval(mins => (ordered.rn * i.response_mins)::int)
     from ordered
     where i.workspace_id=$1 and i.help_request_id=$2 and i.id=ordered.id`, [workspace,requestId,liveAfter])
+  // Undelivered invitation notifications mirror the new activation windows. Delivered
+  // ones are already in the helper's feed and stay untouched.
+  await db.query(`
+    update loopswap.quick_help_notifications n
+    set deliver_after=i.activate_after
+    from loopswap.quick_help_invitations i
+    where n.workspace_id=$1 and i.workspace_id=$1 and n.invitation_id=i.id
+      and i.help_request_id=$2 and n.kind='invitation' and n.deliver_after>now()`, [workspace,requestId])
+}
+
+// Notification copy is short and factual; the feed renders kind-specific icons and links.
+async function notifyInvitationEvents(db: PoolClient, workspace: Workspace, requestId: string, kind: string,
+  recipientSql: string, actorSql: string, invitationFilter: string, extraParams: unknown[] = []) {
+  await db.query(`
+    insert into loopswap.quick_help_notifications(workspace_id,user_id,help_request_id,invitation_id,kind,title,body,deliver_after)
+    select i.workspace_id, ${recipientSql}, i.help_request_id, i.id, $4,
+      ${actorSql} || case when $4='invitation' then ' invited you to help' when $4='accepted' then ' accepted your invitation' else ' declined your invitation' end,
+      q.title, case when $4='invitation' then i.activate_after else now() end
+    from loopswap.quick_help_invitations i
+    join loopswap.quick_help_requests q on q.workspace_id=i.workspace_id and q.id=i.help_request_id
+    join loopswap.profiles ap on ap.workspace_id=i.workspace_id and ap.user_id=(case when $4='invitation' then i.requester_id else i.helper_id end)
+    where i.workspace_id=$1 and i.help_request_id=$2 and ${invitationFilter}`,
+  [workspace,requestId,...extraParams,kind])
 }
 
 export async function inviteHelpers(db: PoolClient, workspace: Workspace, requestId: string, helperIds: string[],
@@ -91,6 +114,9 @@ export async function inviteHelpers(db: PoolClient, workspace: Workspace, reques
   if (rowCount !== picked.length) {
     throw new ApiError(409,'Some selected helpers are no longer available. Refresh the suggestions and choose again.')
   }
+  // deliver_after matches each row's window, so queued helpers are only told when their
+  // turn actually starts. Resurrected rows get a fresh notification alongside any older history.
+  await notifyInvitationEvents(db,workspace,requestId,'invitation','i.helper_id','ap.display_name','i.helper_id=any($3::uuid[])',[picked])
 }
 
 export async function declineInvitation(db: PoolClient, workspace: Workspace, requestId: string, helperId: string) {
@@ -102,6 +128,7 @@ export async function declineInvitation(db: PoolClient, workspace: Workspace, re
   if (!rowCount) throw new ApiError(409,'This invitation is no longer waiting for your answer.')
   // A decline frees the queue early, so the remaining helpers move up right away instead
   // of waiting for the original window to end.
+  await notifyInvitationEvents(db,workspace,requestId,'declined','i.requester_id','ap.display_name','i.helper_id=$3::uuid',[helperId])
   await rechain(db,workspace,requestId,new Date().toISOString())
 }
 
@@ -109,6 +136,7 @@ export async function acceptInvitation(db: PoolClient, workspace: Workspace, req
   await db.query(`
     update loopswap.quick_help_invitations set status='accepted', responded_at=clock_timestamp()
     where workspace_id=$1 and help_request_id=$2 and helper_id=$3 and status='pending'`, [workspace,requestId,helperId])
+  await notifyInvitationEvents(db,workspace,requestId,'accepted','i.requester_id','ap.display_name','i.helper_id=$3::uuid',[helperId])
 }
 
 // The requester passed on a helper who accepted: the queue resumes where it left off.
@@ -124,4 +152,9 @@ export async function closeInvitations(db: PoolClient, workspace: Workspace, req
     update loopswap.quick_help_invitations
     set status=case when respond_by<=now() then 'expired' else 'cancelled' end, responded_at=clock_timestamp()
     where workspace_id=$1 and help_request_id=$2 and status='pending'`, [workspace,requestId])
+  // Invitations that never reached their window must never surface as notifications.
+  // Delivered rows stay — they are honest history.
+  await db.query(`
+    delete from loopswap.quick_help_notifications
+    where workspace_id=$1 and help_request_id=$2 and kind='invitation' and deliver_after>now()`, [workspace,requestId])
 }

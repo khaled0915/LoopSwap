@@ -91,6 +91,7 @@ button:disabled { opacity: .5; cursor: default; }
 .chips button[aria-pressed=true] { background: var(--primary-soft); border-color: #c3addd; color: var(--primary); }
 .chips a { display: inline-flex; align-items: center; }
 .chips a[aria-current] { background: var(--primary-soft); border-color: #c3addd; color: var(--primary); }
+.inline-action, .surface button.inline-action { display: inline-block; width: auto; min-height: 32px; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; font-weight: 650; color: var(--primary); background: var(--primary-soft); border: 1px solid #c3addd; border-radius: 999px; vertical-align: baseline; }
 .request-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 16px; padding: 4px; border-radius: 999px; background: #efeaf6; }
 .request-modes button { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
   padding: 8px 10px; border: 0; border-radius: 999px; background: transparent; text-align: center; color: var(--primary); }
@@ -260,3 +261,11 @@ main textarea { min-height: 88px; resize: vertical; }
 .author-row .meta { margin: 0; line-height: 1.25; }
 .member-program { display: block; font-size: 11px; }
 .card-head .author-row { margin: 0; }
+
+.notification-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.notification-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0.6rem; border-radius: 0.6rem;
+  border: 1px solid var(--line, #d7dce5); position: relative; }
+.notification-row.unread { background: var(--wash, #f2f6ff); border-color: var(--accent, #3b5bdb); }
+.notification-row div { display: grid; gap: 0.15rem; min-width: 0; flex: 1; }
+.notification-detail { font-size: 0.85rem; color: var(--muted, #5c6575); overflow-wrap: anywhere; }
+.inline-dot { position: static; margin-left: auto; flex-shrink: 0; align-self: center; }

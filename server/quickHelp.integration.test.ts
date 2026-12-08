@@ -605,6 +605,31 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     expect(await send(invitedTwo,claim(helpRequestId,120))).toHaveProperty('status',200)
   })
 
+  it('records the invitation lifecycle in the notification feed', async () => {
+    const helpRequestId = await postRequest()
+    await snapshot(send(inviteRequester,invite(helpRequestId,[invitedOne,invitedTwo])))
+    // Only the active helper is told right away; the queued helper's row waits for its window.
+    // Notifications are per-user across requests, so every assertion filters to this one.
+    const feed = async (user: string) =>
+      ((await snapshot(send(user))).notifications ?? []).filter((note: { helpRequestId: string }) => note.helpRequestId === helpRequestId)
+    expect(await feed(invitedOne)).toEqual([expect.objectContaining({
+      kind: 'invitation', read: false, title: expect.stringContaining('invited you to help') })])
+    expect(await feed(invitedTwo)).toEqual([])
+    // Opening the feed marks the row read without losing it.
+    await snapshot(send(invitedOne,{ type: 'readNotifications' }))
+    expect((await feed(invitedOne))[0]).toMatchObject({ read: true })
+
+    await snapshot(send(invitedOne,decline(helpRequestId)))
+    // The decline reaches the requester and the queue forwards: the second helper is now told.
+    expect((await feed(inviteRequester))[0]).toMatchObject({ kind: 'declined', read: false,
+      title: expect.stringContaining('declined your invitation') })
+    expect((await feed(invitedTwo))[0]).toMatchObject({ kind: 'invitation', read: false })
+
+    await snapshot(send(invitedTwo,claim(helpRequestId,120)))
+    expect((await feed(inviteRequester))[0]).toMatchObject({ kind: 'accepted',
+      title: expect.stringContaining('accepted your invitation') })
+  })
+
   it('freezes the queue during review and resumes it when the requester passes', async () => {
     const helpRequestId = await postRequest()
     await snapshot(send(inviteRequester,invite(helpRequestId,[invitedTwo,invitedOne],15)))

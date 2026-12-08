@@ -129,5 +129,41 @@ it('expires unanswered guest invitations in order and validates who can be invit
   expect(read('Nusrat',afterAll)).toBeUndefined()
   expect(() => act('Nusrat',claim,afterAll)).toThrow()
   act('Khaled',{ type:'cancelRequest',helpRequestId },afterAll)
-  expect(read('Khaled',afterAll)).toMatchObject({ status:'cancelled',invitations:[{ status:'expired' },{ status:'expired' }] })
-})
+  expect(read('Khaled',afterAll)).toMatchObject({ status:'cancelled',invitations:[{ status:'expired' },{ status:'expired' }] })  })
+
+  it('records the invitation lifecycle in the guest notification feed', () => {
+    const now = Date.now()
+    let state = seedQuickHelp(now)
+    const requestId = state.requests[0].id
+    state = changeDemoQuickHelp(state,'Khaled',{ type: 'inviteHelpers', helpRequestId: requestId,
+      helperIds: ['Rafi','Nusrat'], responseMins: 30 },now)
+    // Only Rafi is active; Nusrat's notification waits for her window.
+    expect(readDemoQuickHelp(state,'Rafi',now).notifications).toEqual([expect.objectContaining({
+      kind: 'invitation', read: false, title: 'Khaled invited you to help' })])
+    expect(readDemoQuickHelp(state,'Nusrat',now).notifications).toEqual([])
+    // Reading the feed marks rows read without losing them.
+    state = changeDemoQuickHelp(state,'Rafi',{ type: 'readNotifications' },now)
+    expect(readDemoQuickHelp(state,'Rafi',now).notifications![0]).toMatchObject({ read: true })
+
+    state = changeDemoQuickHelp(state,'Rafi',{ type: 'declineInvitation', helpRequestId: requestId },now)
+    expect(readDemoQuickHelp(state,'Khaled',now).notifications![0]).toMatchObject({
+      kind: 'declined', title: 'Rafi declined your invitation', read: false })
+    // The decline forwards immediately, so Nusrat is now told.
+    expect(readDemoQuickHelp(state,'Nusrat',now).notifications![0]).toMatchObject({ kind: 'invitation' })
+
+    state = changeDemoQuickHelp(state,'Nusrat',{ type: 'claimRequest', helpRequestId: requestId, proposedFeeBdt: null },now)
+    expect(readDemoQuickHelp(state,'Khaled',now).notifications![0]).toMatchObject({
+      kind: 'accepted', title: 'Nusrat accepted your invitation' })
+  })
+
+  it('never delivers invitations cancelled before their window', () => {
+    const now = Date.now()
+    let state = seedQuickHelp(now)
+    const requestId = state.requests[0].id
+    state = changeDemoQuickHelp(state,'Khaled',{ type: 'inviteHelpers', helpRequestId: requestId,
+      helperIds: ['Rafi','Nusrat'], responseMins: 30 },now)
+    state = changeDemoQuickHelp(state,'Khaled',{ type: 'cancelRequest', helpRequestId: requestId },now)
+    // Rafi was told honestly (his window was active); Nusrat's undelivered row is gone.
+    expect(readDemoQuickHelp(state,'Rafi',now).notifications).toHaveLength(1)
+    expect(readDemoQuickHelp(state,'Nusrat',now).notifications ?? []).toEqual([])
+  })
