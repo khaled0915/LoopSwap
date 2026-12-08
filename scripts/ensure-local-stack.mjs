@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { connect } from 'node:net'
+import { win32 } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseEnv } from 'node:util'
 
@@ -33,8 +34,12 @@ else if (await running()) console.log('Local Supabase is running.')
 else {
   console.log('Local Supabase is not running. Starting it…')
   const hiddenOutput = { stdio: 'ignore', timeout: 180000 }
+  // wsl.exe --cd is unreliable across WSL versions, so cd inside the shell instead.
+  // path.win32.sep avoids literal backslashes; converts E:\repo to /mnt/e/repo.
+  const parts = process.cwd().split(win32.sep)
+  const wslCwd = '/mnt/' + parts[0][0].toLowerCase() + '/' + parts.slice(1).join('/')
   const started = process.platform === 'win32'
-    ? spawnSync('wsl.exe',['--cd',process.cwd(),'--','bash','-lc',nativeStart],hiddenOutput)
+    ? spawnSync('wsl.exe',['--','bash','-lc','cd "' + wslCwd + '" && ' + nativeStart],hiddenOutput)
     : spawnSync('npx',['supabase','start'],hiddenOutput)
   let ready = false
   for (let attempt = 0; started.status === 0 && attempt < 60 && !(ready = await running()); attempt++) await delay(1000)
