@@ -3,10 +3,11 @@ import { activityLink, createLink, exploreLink } from '../lib/navigation'
 import { AuthorLine } from './AuthorLine'
 import { kinds, skillLabel, swapKindLabel, type Draft, type Intent, type Profile } from '../lib/skillExchange'
 import { swapOpportunities } from '../lib/swapOpportunities'
+import { canonicalSkill } from '../lib/skillNormalize'
 import { ringSection } from '../lib/studentActivity'
 import type { Demo } from '../lib/useDemoExchange'
 
-const filters = ['All','Direct Swap','Closes a Ring',...kinds] as const
+const filters = ['All',...kinds] as const
 
 function SwapDetails({ intent }: { intent: Intent }) {
   return <>
@@ -38,31 +39,34 @@ export function ExchangePosts({ demo, profile }: { demo: Demo; profile: Profile 
   </>
 }
 
-export function Explore({ demo, profile, draft, draftId, prefill, item }: {
-  demo: Demo; profile: Profile; draft: Draft; draftId: string; prefill: (next: Draft) => void; item?: string
+export function Explore({ demo, profile, draft, prefill, item }: {
+  demo: Demo; profile: Profile; draft: Draft; prefill: (next: Draft) => void; item?: string
 }) {
   const [filter, setFilter] = useState<typeof filters[number]>('All')
+  const [need, setNeed] = useState('')
   const [offer, setOffer] = useState(draft.offerSkill)
-  const cards = swapOpportunities(demo.exchange,profile,offer,draftId).filter(card => {
+  const wanted = canonicalSkill(offer)
+  const learning = canonicalSkill(need)
+  const cards = swapOpportunities(demo.exchange,profile).filter(card => {
     if (item) return card.intent.id === item
-    if (filter === 'Direct Swap') return card.size === 2
-    if (filter === 'Closes a Ring') return card.size >= 3
+    if (learning && card.intent.offerSkill !== learning) return false
+    if (wanted && card.intent.needSkill !== wanted) return false
     return filter === 'All' || card.intent.kind === filter
   })
   return <>
     <div className="chips"><a className="secondary" href={activityLink('exchange','posts')}>My Requests</a></div>
     {item ? <a className="secondary back-link" href={exploreLink('exchange')}>Browse all swaps</a> : <>
-      <label>I can offer<input value={offer} maxLength={48} placeholder="Skill you can offer, such as Python" onChange={e => setOffer(e.target.value)} /></label>
+      <label>I need help with<input value={need} maxLength={48} placeholder="Search students offering a skill, such as OOP 1" onChange={e => setNeed(e.target.value)} /></label>
+      <label>I can help with<input value={offer} maxLength={48} placeholder="Narrow to students who need a skill you can teach" onChange={e => setOffer(e.target.value)} /></label>
       <div className="chips filters" role="group" aria-label="Swap filters">{filters.map(f =>
         <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>
           {f === kinds[0] || f === kinds[1] ? swapKindLabel(f) : f}
         </button>)}
       </div>
     </>}
-    {cards.map(({ intent, draft: proposed, size }) => <article className="surface opportunity-card" key={intent.id}>
+    {cards.map(({ intent, draft: proposed }) => <article className="surface opportunity-card" key={intent.id}>
       <SwapDetails intent={intent} />
-      {size > 0 && <p className="meta">{size === 2 ? 'Potential direct swap' : `Could close a ${size}-way Swap Ring`}</p>}
-      <button className="secondary" onClick={() => prefill(proposed)}>{size ? 'Close This Loop' : 'Prepare swap'}</button>
+      <button className="secondary" onClick={() => prefill(proposed)}>Send swap request</button>
     </article>)}
     {!cards.length && <section className="surface"><h2>{item ? 'This swap is no longer open' : filter === 'All' ? 'No open swaps' : 'No matches for this filter'}</h2>
       {!item && (filter === 'All' ? <a className="action" href={createLink('exchange')}>Post a swap request</a>

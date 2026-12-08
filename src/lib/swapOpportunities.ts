@@ -1,15 +1,13 @@
 import { previewRing } from './cycleEngine'
 import { defaultDraft, makePost, skillLabel, type Draft, type ExchangeState, type Profile } from './skillExchange'
 
-export function swapOpportunities(exchange: ExchangeState, profile: Profile, offer: string, id: string) {
-  return exchange.intents.filter(intent => intent.status === 'open' && intent.userId !== profile.id).map(intent => {
-    const draft = { ...defaultDraft, offerSkill: offer, needSkill: skillLabel(intent.offerSkill),
-      kind: intent.kind, slot: intent.slot, campusSpot: intent.campusSpot, durationMins: intent.durationMins }
-    const post = makePost(profile,draft,id)
-    const match = post.offerSkill && post.offerSkill !== post.needSkill
-      ? previewRing(exchange.intents,post,exchange.busyUserIds) : undefined
-    return { intent, draft, size: match?.intentIds.includes(intent.id) ? match.intentIds.length : 0 }
-  })
+export function swapOpportunities(exchange: ExchangeState, profile: Profile) {
+  return exchange.intents.filter(intent => intent.status === 'open' && intent.userId !== profile.id).map(intent => ({
+    intent,
+    draft: { ...defaultDraft, offerSkill: skillLabel(intent.needSkill), needSkill: skillLabel(intent.offerSkill),
+      kind: intent.kind, slot: intent.slot, campusSpot: intent.campusSpot, durationMins: intent.durationMins,
+      lockedSkills: true, replyTo: intent.userName, targetIntentId: intent.id } as Draft,
+  }))
 }
 
 export function recommendedSwaps(exchange: ExchangeState, profile: Profile, id: string,

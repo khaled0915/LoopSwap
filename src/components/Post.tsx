@@ -8,7 +8,7 @@ interface Props { demo: Demo; profile: Profile; draft: Draft; update: (draft: Dr
 export function Post({ demo, profile, draft, update, id, submit, discard }: Props) {
   const post = makePost(profile, draft, id)
   const valid = !!post.needSkill && !!post.offerSkill && post.needSkill !== post.offerSkill && !!post.slot.trim()
-  const preview = valid && previewRing(demo.exchange.intents, post,demo.exchange.busyUserIds)
+  const preview = valid && !draft.targetIntentId && previewRing(demo.exchange.intents, post,demo.exchange.busyUserIds)
   function set<K extends keyof Draft>(field: K, value: Draft[K]) { update({ ...draft, [field]: value }) }
   return <>
     <h2 className="form-heading">Post a swap</h2>
@@ -16,7 +16,12 @@ export function Post({ demo, profile, draft, update, id, submit, discard }: Prop
       e.preventDefault()
       if (valid && demo.writable) await submit(post)
     }}>
-      {(['offerSkill','needSkill'] as const).map(field => <fieldset key={field}>
+      {draft.lockedSkills ? <>
+        <fieldset><legend>I Can Help With</legend><p className="locked-skill">{draft.offerSkill}</p></fieldset>
+        <fieldset><legend>I Need Help With</legend><p className="locked-skill">{draft.needSkill}</p></fieldset>
+        <p className="notice" role="note">Direct request to {draft.replyTo ?? 'a student'} — the skills mirror their post exactly,
+          so you teach what they need and learn what they offer. Discard the draft to write your own swap instead.</p>
+      </> : (['offerSkill','needSkill'] as const).map(field => <fieldset key={field}>
         <legend>{field === 'offerSkill' ? 'I Can Help With' : 'I Need Help With'}</legend>
         <p className="meta">Example courses / suggested skills</p>
         <SkillChoices label="Example courses" options={exampleCourses} selected={draft[field]} choose={value => set(field, value)} />
@@ -36,11 +41,13 @@ export function Post({ demo, profile, draft, update, id, submit, discard }: Prop
         </select></label>
       </div>
       <label>Available time<input value={draft.slot} required maxLength={64} onChange={e => set('slot', e.target.value)} /></label>
-      <p className={preview ? 'notice match' : 'notice'} role="status">{preview
-        ? demo.guest ? `This post will immediately close a ${preview.intentIds.length}-way Swap Ring!`
-          : `This post could close a ${preview.intentIds.length}-way Swap Ring.`
-        : valid ? 'Your post will be available for a future ring.' : 'Choose two different skills and an available time.'}</p>
-      <button className="action" disabled={!valid || !demo.writable}>Post swap request</button>
+      <p className={preview || draft.targetIntentId ? 'notice match' : 'notice'} role="status">{draft.targetIntentId
+        ? `This sends a direct swap request to ${draft.replyTo ?? 'the student'}. Your 1-1 Swap Ring locks as soon as they accept.`
+        : preview
+          ? demo.guest ? `This post will immediately close a ${preview.intentIds.length}-way Swap Ring!`
+            : `This post could close a ${preview.intentIds.length}-way Swap Ring.`
+          : valid ? 'Your post will be available for a future ring.' : 'Choose two different skills and an available time.'}</p>
+      <button className="action" disabled={!valid || !demo.writable}>{draft.targetIntentId ? 'Send swap request' : 'Post swap request'}</button>
       {discard && <button className="secondary" type="button" disabled={demo.busy} onClick={discard}>Discard swap draft</button>}
     </form>
   </>

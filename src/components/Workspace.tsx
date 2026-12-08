@@ -128,21 +128,25 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
       </>}
       {page === 'explore' && service === 'exchange' && (demo.ready
         ? <Explore key={item ?? 'browse'} demo={demo} profile={profile} draft={{ ...swap.value, offerSkill: suggestedOffer ?? swap.value.offerSkill }}
-          draftId={swap.id} item={item}
+          item={item}
           prefill={next => { if (swap.edited) setPendingPrefill(next); else fill(next) }} />
         : !demo.readError && <LoadingScreen label="Swap discovery" />)}
-      {pendingPrefill && page === 'explore' && <section className="notice" role="alert">
+      {pendingPrefill && page === 'explore' && <div className="modal-overlay" role="presentation" onClick={() => setPendingPrefill(undefined)}>
+        <section className="notice modal-card" role="alert" onClick={e => e.stopPropagation()}>
         <h2>Replace your swap draft?</h2><p>You already have a swap request in progress.</p>
         <div className="chips"><a className="secondary" href={createLink('exchange')}>Open my draft</a>
           <button onClick={() => { swap.clear(); fill(pendingPrefill) }}>Discard and prepare swap</button>
           <button onClick={() => setPendingPrefill(undefined)}>Keep browsing</button></div>
-      </section>}
-      {pendingHelp && service === 'community' && <section className="notice" role="alert">
+        </section>
+      </div>}
+      {pendingHelp && service === 'community' && <div className="modal-overlay" role="presentation" onClick={() => setPendingHelp(undefined)}>
+        <section className="notice modal-card" role="alert" onClick={e => e.stopPropagation()}>
         <h2>Replace your Quick Help draft?</h2><p>You already have a Quick Help request in progress.</p>
         <div className="chips"><a className="secondary" href={createLink('quick-help')}>Open my draft</a>
           <button type="button" disabled={help.busy || (quick.attempted && !!help.readError)} onClick={() => applyHelp(pendingHelp)}>Replace draft</button>
           <button type="button" onClick={() => setPendingHelp(undefined)}>Keep browsing</button></div>
-      </section>}
+        </section>
+      </div>}
       {page === 'explore' && service === 'community' && community}
       {page === 'explore' && service === 'quick-help' && <>
         {resetHelp && <QuickHelpDemoTools connection={help} reset={resetHelp} />}

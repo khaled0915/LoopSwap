@@ -1,4 +1,5 @@
 import { availableIntents, findSwapRings, type SwapIntent } from './cycleEngine.js'
+import { canonicalSkill } from './skillNormalize.js'
 
 export const personas = ['Khaled', 'Rafi', 'Nusrat', 'Tanvir'] as const
 // Titles from the AIUB BSc CSE curriculum and undergraduate catalog:
@@ -16,7 +17,10 @@ export function swapKindLabel(kind: typeof kinds[number]) {
   return kind === 'Micro-Help' ? 'Short swap' : kind
 }
 export type Intent = SwapIntent & { campusSpot: string; kind: typeof kinds[number];
-  userProgram?: string | null; userFaculty?: string | null }
+  userProgram?: string | null; userFaculty?: string | null;
+  // Present only while posting: the open intent this direct swap request answers.
+  // Never persisted — the ring created from it is the durable record.
+  targetIntentId?: string }
 export type Profile = { id: string; name: string }
 export type Member = { intentId: string; accepted: boolean; completed: boolean }
 export type MeetupDraft = { startsAt: string; place: string; link?: string }
@@ -28,7 +32,11 @@ export type ExchangeState = {
   profiles: Profile[]; intents: Intent[]; rings: Ring[];
   busyUserIds?: string[]; counts?: { direct: number; active: number }
 }
-export type Draft = Pick<Intent, 'offerSkill' | 'needSkill' | 'courseCode' | 'durationMins' | 'slot' | 'campusSpot' | 'kind'>
+// When answering a specific student's swap from Explore, the mirrored skills are locked:
+// the response only makes sense as that person's mirror. Discard the draft to write freely.
+export type Draft = Pick<Intent, 'offerSkill' | 'needSkill' | 'courseCode' | 'durationMins' | 'slot' | 'campusSpot' | 'kind'> & {
+  lockedSkills?: boolean; replyTo?: string; targetIntentId?: string
+}
 export type DemoScenario = 'stuck' | 'three-way' | 'direct'
 export type Command = { type: 'post'; post: Intent } | { type: 'reset'; scenario?: DemoScenario } |
   { type: 'withdraw'; intentId: string; userId: string } |
@@ -48,8 +56,9 @@ export const defaultDraft: Draft = { offerSkill: '', needSkill: '', courseCode: 
   slot: 'Online Evening', campusSpot: 'Online', kind: 'Micro-Help' }
 
 export function makePost(profile: Profile, draft: Draft, id: string): Intent {
-  return { ...draft, id, userId: profile.id, userName: profile.name, status: 'open',
-    offerSkill: draft.offerSkill.trim().toLowerCase(), needSkill: draft.needSkill.trim().toLowerCase() }
+  const { lockedSkills: _locked, replyTo: _replyTo, ...fields } = draft
+  return { ...fields, id, userId: profile.id, userName: profile.name, status: 'open',
+    offerSkill: canonicalSkill(draft.offerSkill), needSkill: canonicalSkill(draft.needSkill) }
 }
 export function skillLabel(tag: string) {
   return skills.find(s => s.toLowerCase() === tag.toLowerCase()) ?? tag
@@ -82,6 +91,27 @@ function reserveMatches(exchange: ExchangeState, intents: Intent[]): ExchangeSta
   return { ...exchange, intents: intents.map(i => matched.has(i.id) ? { ...i, status: 'in_ring' } : i), rings: [...exchange.rings, ...rings] }
 }
 
+// A direct swap request answers one specific open intent. The skills must mirror exactly,
+// both students must be free of active rings, and the sender is committed from the start:
+// the ring locks as soon as the recipient accepts. If the recipient declines, the sender's
+// request reopens as a regular open swap through the usual cancellation path.
+function reserveDirect(exchange: ExchangeState, post: Intent, targetIntentId: string): ExchangeState {
+  const target = exchange.intents.find(i => i.id === targetIntentId)
+  if (!target || target.status !== 'open') throw new ExchangeRuleError('This swap is no longer open. Post your request as an open swap instead.')
+  if (target.userId === post.userId) throw new ExchangeRuleError('You cannot answer your own swap request.')
+  if (post.offerSkill !== target.needSkill || post.needSkill !== target.offerSkill) {
+    throw new ExchangeRuleError("A direct swap must mirror the other student's skills exactly.")
+  }
+  const busy = (userId: string) => exchange.intents.some(i => i.userId === userId && i.status === 'in_ring')
+  if (busy(post.userId) || busy(target.userId)) throw new ExchangeRuleError('One of you is already in an active Swap Ring.')
+  const ring: Ring = { id: uuid(), status: 'proposed', members: [
+    { intentId: post.id, accepted: true, completed: false },
+    { intentId: target.id, accepted: false, completed: false }] }
+  return { ...exchange,
+    intents: [...exchange.intents.map(i => i.id === target.id ? { ...i, status: 'in_ring' as const } : i), { ...post, status: 'in_ring' as const }],
+    rings: [...exchange.rings, ring] }
+}
+
 export function updateMeetup(input: MeetupDraft, userId: string, now = Date.now()): Meetup {
   const start = new Date(input.startsAt)
   if (!Number.isFinite(start.getTime()) || start.getTime() <= now) throw new ExchangeRuleError('Choose a future meetup time.')
@@ -104,6 +134,7 @@ export function transition(exchange: ExchangeState, command: Command): ExchangeS
     const post = command.post
     if (exchange.intents.some(i => i.id === post.id)) return exchange
     if (!post.offerSkill || !post.needSkill || post.offerSkill === post.needSkill) throw new ExchangeRuleError('Choose two different skills.')
+    if (post.targetIntentId) return reserveDirect(exchange, { ...post, targetIntentId: undefined }, post.targetIntentId)
     return reserveMatches(exchange, [...exchange.intents, post])
   }
   if (command.type === 'withdraw') {

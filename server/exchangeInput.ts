@@ -22,6 +22,7 @@ export function exchangeCommand(input: Record<string, unknown>, actor: Profile, 
       offerSkill: text(post.offerSkill, 'an offered skill', 48), needSkill: text(post.needSkill, 'a requested skill', 48),
       slot: text(post.slot, 'your available time', 64), courseCode: text(post.courseCode, 'a course code', 24, 0) || undefined,
       campusSpot, durationMins, kind,
+      targetIntentId: typeof post.targetIntentId === 'string' && post.targetIntentId ? id(post.targetIntentId) : undefined,
     }, id(post.id)) }
   }
   const userId = actor.id
