@@ -14,7 +14,7 @@ function SwapDetails({ intent }: { intent: Intent }) {
     <div className="card-head"><AuthorLine name={intent.userName} program={intent.userProgram} faculty={intent.userFaculty} />
       <span className="tag">{swapKindLabel(intent.kind)}</span></div>
     <div className="swap-split">
-      <p><span>Offers</span><strong>{skillLabel(intent.offerSkill)}</strong></p>
+      <p><span>Offers</span><strong>{(intent.offerSkills ?? [intent.offerSkill]).map(skillLabel).join(', ')}</strong></p>
       <p><span>Needs</span><strong>{skillLabel(intent.needSkill)}</strong></p>
     </div>
     <p className="meta">{intent.campusSpot} · {intent.durationMins} min · {intent.slot}</p>

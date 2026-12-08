@@ -26,9 +26,9 @@ export function Post({ demo, profile, draft, update, id, submit, discard }: Prop
         <p className="meta">Example courses / suggested skills</p>
         <SkillChoices label="Example courses" options={exampleCourses} selected={draft[field]} choose={value => set(field, value)} />
         <SkillChoices label="Suggested skills" options={suggestedSkills} selected={draft[field]} choose={value => set(field, value)} />
-        <input aria-label={field === 'offerSkill' ? 'Offered skill' : 'Requested skill'} value={draft[field]} required maxLength={48}
-          placeholder={field === 'offerSkill' ? 'Write a course or skill you can teach' : 'Write a course or skill you want to learn'}
-          onChange={e => set(field, e.target.value)} />
+        <input aria-label={field === 'offerSkill' ? 'Offered skill' : 'Requested skill'} value={draft[field]} required maxLength={field === 'offerSkill' ? 120 : 48}
+          placeholder={field === 'offerSkill' ? 'Skills you can teach, separated by commas' : 'One course or skill you want to learn'}
+          onChange={e => set(field, field === 'needSkill' ? e.target.value.replace(/,/g, '') : e.target.value)} />
       </fieldset>)}
       <div className="form-grid">
         <label>Duration<select value={draft.durationMins} onChange={e => set('durationMins', Number(e.target.value) as Draft['durationMins'])}>

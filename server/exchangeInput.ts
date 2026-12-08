@@ -18,8 +18,11 @@ export function exchangeCommand(input: Record<string, unknown>, actor: Profile, 
     if (typeof campusSpot !== 'string' || !spots.includes(campusSpot)) throw new ApiError(400, 'Choose a campus spot.')
     if (durationMins !== 20 && durationMins !== 30 && durationMins !== 45) throw new ApiError(400, 'Choose a session duration.')
     if (kind !== kinds[0] && kind !== kinds[1]) throw new ApiError(400, 'Choose a request type.')
+    const offers = Array.isArray(post.offerSkills) && post.offerSkills.length > 1
+      ? post.offerSkills.slice(0, 5).map(part => text(part, 'an offered skill', 48)).join(',')
+      : text(post.offerSkill, 'an offered skill', 120)
     return { type, post: makePost(actor, {
-      offerSkill: text(post.offerSkill, 'an offered skill', 48), needSkill: text(post.needSkill, 'a requested skill', 48),
+      offerSkill: offers, needSkill: text(post.needSkill, 'a requested skill', 48),
       slot: text(post.slot, 'your available time', 64), courseCode: text(post.courseCode, 'a course code', 24, 0) || undefined,
       campusSpot, durationMins, kind,
       targetIntentId: typeof post.targetIntentId === 'string' && post.targetIntentId ? id(post.targetIntentId) : undefined,

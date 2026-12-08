@@ -16,6 +16,7 @@ async function loadWorkspace(db: PoolClient, workspace: Workspace): Promise<Exch
   const { rows: intents } = await db.query<Intent>(`
     select i.id, i.user_id "userId", p.display_name "userName", i.offer_skill "offerSkill", i.need_skill "needSkill",
       i.course_code "courseCode", i.slot, i.campus_spot "campusSpot", i.duration_mins "durationMins", i.kind, i.status,
+      i.offer_skills "offerSkills",
       d.details->>'program' "userProgram", d.details->>'faculty' "userFaculty"
     from loopswap.intents i join loopswap.profiles p on p.user_id=i.user_id
     left join loopswap.student_profile_details d on d.workspace_id=i.workspace_id and d.user_id=i.user_id
@@ -77,10 +78,10 @@ async function persistChanges(db: PoolClient, workspace: Workspace, before: Exch
     const previous = previousIntents.get(intent.id)
     if (!reset && previous === intent) continue
     await db.query(`insert into loopswap.intents(workspace_id,id,user_id,offer_skill,need_skill,course_code,slot,
-        campus_spot,duration_mins,kind,status) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-      on conflict(workspace_id,id) do update set status=excluded.status`,
+        campus_spot,duration_mins,kind,status,offer_skills) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      on conflict(workspace_id,id) do update set status=excluded.status,offer_skill=excluded.offer_skill`,
     [workspace,intent.id,intent.userId,intent.offerSkill,intent.needSkill,intent.courseCode ?? null,
-      intent.slot,intent.campusSpot,intent.durationMins,intent.kind,intent.status])
+      intent.slot,intent.campusSpot,intent.durationMins,intent.kind,intent.status,intent.offerSkills ?? null])
   }
   const previousRings = new Map(before.rings.map(ring => [ring.id, ring]))
   for (const ring of next.rings) {

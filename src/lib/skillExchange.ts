@@ -20,7 +20,11 @@ export type Intent = SwapIntent & { campusSpot: string; kind: typeof kinds[numbe
   userProgram?: string | null; userFaculty?: string | null;
   // Present only while posting: the open intent this direct swap request answers.
   // Never persisted — the ring created from it is the durable record.
-  targetIntentId?: string }
+  targetIntentId?: string;
+  // All skills the student can teach, canonicalized and deduplicated. Only set when more
+  // than one skill is offered; offerSkill is the first entry and becomes the pinned skill
+  // once a ring forms. Single-offer posts never set this — behavior is byte-identical to before.
+  offerSkills?: string[] }
 export type Profile = { id: string; name: string }
 export type Member = { intentId: string; accepted: boolean; completed: boolean }
 export type MeetupDraft = { startsAt: string; place: string; link?: string }
@@ -57,8 +61,13 @@ export const defaultDraft: Draft = { offerSkill: '', needSkill: '', courseCode: 
 
 export function makePost(profile: Profile, draft: Draft, id: string): Intent {
   const { lockedSkills: _locked, replyTo: _replyTo, ...fields } = draft
+  const offers = [...new Set(draft.offerSkill.split(',').map(part => canonicalSkill(part)).filter(Boolean))]
+  const needSkill = canonicalSkill(draft.needSkill)
+  const teachable = offers.filter(skill => skill !== needSkill)
   return { ...fields, id, userId: profile.id, userName: profile.name, status: 'open',
-    offerSkill: canonicalSkill(draft.offerSkill), needSkill: canonicalSkill(draft.needSkill) }
+    offerSkill: teachable[0] ?? '', needSkill,
+    offerSkills: teachable.length > 1 ? teachable : undefined,
+    targetIntentId: draft.targetIntentId }
 }
 export function skillLabel(tag: string) {
   return skills.find(s => s.toLowerCase() === tag.toLowerCase()) ?? tag
@@ -83,12 +92,50 @@ export function seed(profiles = personas.map(name => ({ id: uuid(), name: String
 
 export class ExchangeRuleError extends Error {}
 
+// Multi-offer expansion: the pure engine only understands one offer per intent, so posts
+// offering several skills are fanned out into virtual single-offer copies before matching
+// and mapped back afterwards. The copy that joined the ring decides which skill the student
+// actually teaches — offerSkill is pinned to it. Virtual copies share the real userId, so
+// busy-student exclusion inside the engine keeps working unchanged.
+const VIRTUAL_SEP = '~offer~'
+
+function expandOffers(intents: Intent[]) {
+  const pin = new Map<string, { realId: string; skill: string }>()
+  const pool = intents.flatMap(intent => {
+    if (!intent.offerSkills?.length) return [intent]
+    return intent.offerSkills.map(skill => {
+      const virtualId = intent.id + VIRTUAL_SEP + skill
+      pin.set(virtualId, { realId: intent.id, skill })
+      return { ...intent, id: virtualId, offerSkill: skill }
+    })
+  })
+  return { pool, pin }
+}
+
 function reserveMatches(exchange: ExchangeState, intents: Intent[]): ExchangeState {
-  const matches = findSwapRings(availableIntents(intents)).rings
-  const rings: Ring[] = matches.map(match => ({ id: uuid(), status: 'proposed',
-    members: match.edges.map(({ helper }) => ({ intentId: helper.id, accepted: false, completed: false })) }))
+  const { pool, pin } = expandOffers(intents)
+  const matches = findSwapRings(availableIntents(pool)).rings
+  const rings: Ring[] = []
+  const used = new Set<string>()
+  const pinned = new Map<string, string>()
+  for (const match of matches) {
+    const members = match.edges.map(({ helper }) => {
+      const mapped = pin.get(helper.id)
+      return { intentId: mapped?.realId ?? helper.id, userId: helper.userId, skill: mapped?.skill }
+    })
+    if (members.some(m => used.has(m.intentId) || used.has(m.userId))) continue
+    for (const member of members) {
+      used.add(member.intentId)
+      used.add(member.userId)
+      if (member.skill) pinned.set(member.intentId, member.skill)
+    }
+    rings.push({ id: uuid(), status: 'proposed',
+      members: members.map(({ intentId }) => ({ intentId, accepted: false, completed: false })) })
+  }
   const matched = new Set(rings.flatMap(r => r.members.map(m => m.intentId)))
-  return { ...exchange, intents: intents.map(i => matched.has(i.id) ? { ...i, status: 'in_ring' } : i), rings: [...exchange.rings, ...rings] }
+  return { ...exchange,
+    intents: intents.map(i => matched.has(i.id) ? { ...i, status: 'in_ring' as const, offerSkill: pinned.get(i.id) ?? i.offerSkill } : i),
+    rings: [...exchange.rings, ...rings] }
 }
 
 // A direct swap request answers one specific open intent. The skills must mirror exactly,
@@ -134,6 +181,7 @@ export function transition(exchange: ExchangeState, command: Command): ExchangeS
     const post = command.post
     if (exchange.intents.some(i => i.id === post.id)) return exchange
     if (!post.offerSkill || !post.needSkill || post.offerSkill === post.needSkill) throw new ExchangeRuleError('Choose two different skills.')
+    if (post.needSkill.includes(',')) throw new ExchangeRuleError('Choose one skill you need. You can offer several, but need only one per post.')
     if (post.targetIntentId) return reserveDirect(exchange, { ...post, targetIntentId: undefined }, post.targetIntentId)
     return reserveMatches(exchange, [...exchange.intents, post])
   }
