@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg'
+import { completeJson, type AiKeys } from './aiCompletion.js'
 import type { Compatibility, ProjectDraft } from '../src/lib/projectContract.js'
 import { deterministicCompatibility } from '../src/lib/projectFit.js'
 
@@ -9,8 +10,6 @@ import { deterministicCompatibility } from '../src/lib/projectFit.js'
 // Privacy: no student names, IDs or emails ever leave the server — only the project fields
 // and the applicant's own application text, exactly the same posture as Quick Help matching.
 
-const MODEL = 'gemini-3.5-flash-lite'
-const TIMEOUT_MS = 8000
 
 export type ProjectAnalysis = {
   version: 1
@@ -29,30 +28,8 @@ function strings(value: unknown, maxItems: number, maxLen: number): string[] {
   return value.filter(item => typeof item === 'string').slice(0, maxItems).map(item => (item as string).slice(0, maxLen))
 }
 
-async function callGemini(apiKey: string, prompt: string, maxOutputTokens = 1024): Promise<unknown> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens },
-      }),
-    })
-    if (!response.ok) return null
-    const body = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-    const textOut = body.candidates?.[0]?.content?.parts?.[0]?.text
-    if (!textOut) return null
-    return JSON.parse(textOut)
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timeout)
-  }
+async function callGemini(keys: Parameters<typeof completeJson>[0], prompt: string, maxOutputTokens = 1024): Promise<unknown> {
+  return completeJson(keys, prompt, maxOutputTokens)
 }
 
 export function validateProjectAnalysis(raw: unknown): ProjectAnalysis | null {
@@ -70,7 +47,7 @@ export function validateProjectAnalysis(raw: unknown): ProjectAnalysis | null {
 // Semantic expansion of one project post: which skills are related to the requirements and
 // which complementary skills would strengthen a team. Cached on the post row so explore
 // recommendations cost no per-viewer AI calls.
-export async function analyzeProject(post: ProjectDraft, geminiApiKey?: string): Promise<ProjectAnalysis | null> {
+export async function analyzeProject(post: ProjectDraft, geminiApiKey?: AiKeys | string): Promise<ProjectAnalysis | null> {
   if (!geminiApiKey) return null
   const prompt = `You are analyzing a university student project recruitment post.
 Project title: ${post.title}
@@ -108,7 +85,7 @@ export async function scoreApplication(input: {
   post: Pick<ProjectDraft, 'title' | 'category' | 'requiredSkills' | 'desiredRoles' | 'objectives'>
   application: { skills: string[]; contribution: string; experience: string; availability: string; motivation: string }
   profileSkills: string[]
-}, geminiApiKey?: string): Promise<Compatibility> {
+}, geminiApiKey?: AiKeys | string): Promise<Compatibility> {
   const allSkills = [...new Set([...input.application.skills, ...input.profileSkills].map(skill => skill.toLowerCase()))]
   const base = deterministicCompatibility(input.post, allSkills)
   if (!geminiApiKey) return base
@@ -137,7 +114,7 @@ Answer as JSON with exactly these keys:
 
 // Best-effort post analysis, cached on the post row. Called after post creation; failure is
 // silent because explore falls back to deterministic required-skills matching.
-export async function ensureProjectAnalysis(db: PoolClient, workspace: string, projectId: string, geminiApiKey?: string) {
+export async function ensureProjectAnalysis(db: PoolClient, workspace: string, projectId: string, geminiApiKey?: AiKeys | string) {
   if (!geminiApiKey) return
   const { rows: [post] } = await db.query<{
     title: string; description: string; category: ProjectDraft['category']; objectives: string;

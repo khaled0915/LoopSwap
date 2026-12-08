@@ -167,7 +167,7 @@ async function refreshTeamStatus(db: PoolClient, workspace: Workspace, projectId
   [workspace,projectId])
 }
 
-export async function writeProjects(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: string) {
+export async function writeProjects(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: import('./aiCompletion.js').AiKeys | string) {
   const { workspace } = await requireProfile(db,userId)
   const command = projectCommand(input)
   if (!await recordRequest(db,userId,requestId,{ projects: command })) return

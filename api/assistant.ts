@@ -6,7 +6,7 @@ export function createAssistantHandler(env: () => ApiEnv) {
     name: 'copilot',
     connectionError: 'The copilot is unavailable.',
     read: readAssistantSnapshot,
-    write: (db,userId,requestId,command) => writeAssistant(db,userId,requestId,command,env().GEMINI_API_KEY),
+    write: (db,userId,requestId,command) => writeAssistant(db,userId,requestId,command,{ gemini: env().GEMINI_API_KEY, kimi: env().KIMI_API_KEY, kimiBaseUrl: env().KIMI_BASE_URL, kimiModel: env().KIMI_MODEL }),
   })
 }
 

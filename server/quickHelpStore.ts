@@ -207,7 +207,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
     notifications: notificationRows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() })) }
 }
 
-export async function writeQuickHelp(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: string) {
+export async function writeQuickHelp(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: import('./aiCompletion.js').AiKeys | string) {
   const { workspace } = await requireProfile(db,userId)
   const command = quickHelpCommand(input)
   if (!await recordRequest(db,userId,requestId,{ quickHelp: command })) return

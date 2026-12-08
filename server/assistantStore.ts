@@ -6,6 +6,7 @@ import type { PoolClient } from 'pg'
 import type { AssistantMessage, AssistantSnapshot } from '../src/lib/assistantContract.js'
 import { assistantDailyLimit } from '../src/lib/assistantContract.js'
 import { copilotReply, defaultSuggestions, type CopilotDigest, type CopilotReply } from '../src/lib/assistantBrain.js'
+import { completeJson } from './aiCompletion.js'
 import { findActor, type Workspace } from './exchangeAccess.js'
 import { quickHelpCandidateFit, quickHelpHasTime } from './quickHelpStore.js'
 import { neverInvited } from './quickHelpInvitations.js'
@@ -135,11 +136,8 @@ async function buildDigest(db: PoolClient, workspace: Workspace, userId: string)
 
 // ---------- Gemini prose polish: the model only rewrites text — refs and drafts never pass through it ----------
 
-async function polishWithGemini(apiKey: string, message: string, reply: CopilotReply, digest: CopilotDigest): Promise<string | null> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 8000)
-  try {
-    const prompt = `You are the LoopSwap AIUB copilot, a friendly campus assistant for university students.
+async function polishWithGemini(keys: import('./aiCompletion.js').AiKeys | string, message: string, reply: CopilotReply, digest: CopilotDigest): Promise<string | null> {
+  const prompt = `You are the LoopSwap AIUB copilot, a friendly campus assistant for university students.
 Rewrite the assistant reply below so it reads naturally and helpfully, in warm plain English.
 
 STRICT RULES:
@@ -154,34 +152,15 @@ Draft reply to polish:
 ${reply.body.slice(0,1500)}
 
 Return JSON: {"text": "the polished reply"}`
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.4, maxOutputTokens: 512 },
-      }),
-    })
-    if (!response.ok) return null
-    const body = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-    const textOut = body.candidates?.[0]?.content?.parts?.[0]?.text
-    if (!textOut) return null
-    const parsed = JSON.parse(textOut) as { text?: unknown }
-    if (typeof parsed.text !== 'string') return null
-    const polished = parsed.text.trim()
-    return polished.length >= 20 && polished.length <= 2000 ? polished : null
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timeout)
-  }
+  const parsed = await completeJson(keys, prompt, 512) as { text?: unknown } | null
+  if (!parsed || typeof parsed.text !== 'string') return null
+  const polished = parsed.text.trim()
+  return polished.length >= 20 && polished.length <= 2000 ? polished : null
 }
 
 // ---------- write path ----------
 
-export async function writeAssistant(db: PoolClient, userId: string, requestId: string, command: unknown, geminiApiKey?: string) {
+export async function writeAssistant(db: PoolClient, userId: string, requestId: string, command: unknown, aiKeys?: import('./aiCompletion.js').AiKeys | string) {
   const actor = await findActor(db,userId)
   if (!actor) throw new ApiError(403,'Set your display name first.')
   const input = object(command)
@@ -206,8 +185,8 @@ export async function writeAssistant(db: PoolClient, userId: string, requestId: 
   const digest = await buildDigest(db,actor.workspace,userId)
   const reply = copilotReply(digest,body)
   let text = reply.body
-  if (geminiApiKey) {
-    const polished = await polishWithGemini(geminiApiKey,body,reply,digest)
+  if (aiKeys) {
+    const polished = await polishWithGemini(aiKeys,body,reply,digest)
     if (polished) {
       // Anti-fabrication backstop: a polished body that drops every mention of a referenced
       // title is fine, but one that mentions titles we never fetched is rejected wholesale.

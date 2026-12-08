@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import type { Workspace } from './exchangeAccess.js'
+import { completeJson } from './aiCompletion.js'
 
 // AI Smart Helper Matching — advisory only. Never creates claims, never changes status,
 // never touches fees. All hard eligibility stays in SQL; this module only produces
@@ -16,8 +17,6 @@ export type AiAnalysis = {
   verdicts: Record<string, Verdict>
 }
 
-const MODEL = 'gemini-3.5-flash-lite'
-const TIMEOUT_MS = 8000
 const MAX_CANDIDATES = 12
 
 function text(value: unknown, max: number): string {
@@ -57,30 +56,8 @@ export function validateAnalysis(raw: unknown, labels: Map<string, string>): AiA
   }
 }
 
-async function callGemini(apiKey: string, prompt: string): Promise<unknown> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 1024 },
-      }),
-    })
-    if (!response.ok) return null
-    const body = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-    const textOut = body.candidates?.[0]?.content?.parts?.[0]?.text
-    if (!textOut) return null
-    return JSON.parse(textOut)
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timeout)
-  }
+async function callGemini(apiKey: Parameters<typeof completeJson>[0], prompt: string): Promise<unknown> {
+  return completeJson(apiKey, prompt, 1024)
 }
 
 function buildPrompt(request: { title: string; description: string; topic: string; courseCode: string | null },
@@ -113,7 +90,7 @@ Include every candidate label exactly once.`.slice(0, 6000)
 
 const hasTime = 'q.available_until >= greatest(q.available_from, now()) + make_interval(mins => q.duration_mins)'
 
-export async function ensureAiAnalysis(db: PoolClient, workspace: Workspace, geminiApiKey?: string) {
+export async function ensureAiAnalysis(db: PoolClient, workspace: Workspace, geminiApiKey?: import('./aiCompletion.js').AiKeys | string) {
   const apiKey = geminiApiKey ?? process.env.GEMINI_API_KEY
   if (!apiKey) return
   const { rows: stale } = await db.query<{
