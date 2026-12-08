@@ -71,7 +71,15 @@ export function quickHelpCommand(input: unknown): QuickHelpCommand {
     } }
   }
   if (type === 'setAvailability') return { type, availability: availability(object(body.availability)) }
-  if (type === 'cancelRequest') return { type, helpRequestId: id(body.helpRequestId) }
+  if (type === 'cancelRequest' || type === 'declineInvitation') return { type, helpRequestId: id(body.helpRequestId) }
+  if (type === 'inviteHelpers') {
+    const { helperIds, responseMins = 30 } = body
+    if (!Array.isArray(helperIds) || !helperIds.length || helperIds.length > 5) throw new ApiError(400,'Choose one to five helpers.')
+    const picked = helperIds.map(helper => text(helper,'a helper',40))
+    if (new Set(picked).size !== picked.length) throw new ApiError(400,'Choose each helper once.')
+    if (responseMins !== 15 && responseMins !== 30 && responseMins !== 60) throw new ApiError(400,'Choose a response time.')
+    return { type, helpRequestId: id(body.helpRequestId), helperIds: picked, responseMins }
+  }
   if (type === 'claimRequest') {
     return { type, helpRequestId: id(body.helpRequestId), proposedFeeBdt: feeBdt(body.proposedFeeBdt, 'a proposed fee') }
   }

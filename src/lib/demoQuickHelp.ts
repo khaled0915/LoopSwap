@@ -1,4 +1,4 @@
-import type { QuickHelpAvailability, QuickHelpCommand, QuickHelpDraft, QuickHelpEvent, QuickHelpPastSession,
+import type { InvitationStatus, QuickHelpAvailability, QuickHelpCommand, QuickHelpDraft, QuickHelpEvent, QuickHelpPastSession,
   QuickHelpRequestView, QuickHelpSession, QuickHelpSessionCommand } from './quickHelpContract.js'
 import { quickHelpSummary, type QuickHelpSummary } from './quickHelpContract.js'
 import { quickHelpCommand } from './quickHelpInput.js'
@@ -7,9 +7,13 @@ import { personas, updateMeetup, uuid } from './skillExchange.js'
 
 export type DemoPersona = typeof personas[number]
 type DemoClaim = NonNullable<QuickHelpRequestView['claim']> & { helperName: DemoPersona; claimedAt: string }
+type DemoInvitation = { id: string; helperName: DemoPersona; position: number; status: InvitationStatus;
+  respondBy: string; responseMins?: number; activateAfter?: string }
 type DemoRequest = QuickHelpDraft & {
   id: string; requesterName: DemoPersona; cancelled: boolean; claim: DemoClaim | null
   handoffNote: string | null; session: QuickHelpSession | null; pastSessions: QuickHelpPastSession[]
+  // Optional because demos saved on this device before invitations existed have no list.
+  invitations?: DemoInvitation[]
 }
 export type DemoQuickHelpState = { requests: DemoRequest[]; availability: Partial<Record<DemoPersona, QuickHelpAvailability[]>> }
 
@@ -49,10 +53,57 @@ function sharedWindow(state: DemoQuickHelpState, request: DemoRequest, helper: D
   return { availableFrom: iso(start), availableUntil: iso(end) }
 }
 
-function canClaim(state: DemoQuickHelpState, request: DemoRequest, actor: DemoPersona, now: number) {
+function fits(state: DemoQuickHelpState, request: DemoRequest, actor: DemoPersona, now: number) {
   return !request.cancelled && !request.claim && actor !== request.requesterName &&
     !request.pastSessions.some(past => past.helperName === actor && past.session.status === 'relayed') &&
     !!sharedWindow(state,request,actor,now)
+}
+
+// Stored 'pending' means unanswered, exactly like the server. The visible state derives
+// from the row's own window, and a claim under review freezes the whole queue.
+function shownStatus(invitation: DemoInvitation, claimActive: boolean, now: number): InvitationStatus {
+  if (invitation.status !== 'pending') return invitation.status
+  if (claimActive) return 'queued'
+  if (now < (invitation.activateAfter ? Date.parse(invitation.activateAfter) : 0)) return 'queued'
+  if (now < Date.parse(invitation.respondBy)) return 'pending'
+  return 'expired'
+}
+const invitationFor = (request: DemoRequest, actor: DemoPersona) => request.invitations?.find(item => item.helperName === actor)
+
+// Helpers who already answered stay out of suggestions and cannot be invited again;
+// cancelled and expired rows can be invited again, so they do not block.
+function invitationBlocks(invite: DemoInvitation | undefined, now: number) {
+  return !!invite && (invite.status === 'declined' || invite.status === 'accepted' ||
+    (invite.status === 'pending' && Date.parse(invite.respondBy) > now))
+}
+
+// There is no open pool: only the helper whose invitation is active right now can answer.
+function activeInvitation(request: DemoRequest, actor: DemoPersona, now: number) {
+  const invite = invitationFor(request,actor)
+  return invite && !request.claim && shownStatus(invite,false,now) === 'pending' ? invite : null
+}
+
+function canClaim(state: DemoQuickHelpState, request: DemoRequest, actor: DemoPersona, now: number) {
+  return fits(state,request,actor,now) && !!activeInvitation(request,actor,now)
+}
+
+// Re-chains the unanswered rows as a fresh queue starting now. Rows whose deadline honestly
+// passed before liveAfter stay expired; everyone else's window is rewritten in position order.
+function rechain(invitations: DemoInvitation[], now: number, liveAfter: number) {
+  const live = invitations.filter(item => item.status === 'pending' && Date.parse(item.respondBy) > liveAfter)
+  const order = new Map(live.map((item,index) => [item.id,index]))
+  return invitations.map(item => {
+    const index = order.get(item.id)
+    if (index === undefined) return item
+    const windowMins = item.responseMins ?? 30
+    return { ...item, activateAfter: iso(now + index * windowMins * minute),
+      respondBy: iso(now + (index + 1) * windowMins * minute) }
+  })
+}
+
+function closeInvitations(request: DemoRequest, now: number) {
+  return request.invitations?.map(item => item.status === 'pending'
+    ? { ...item, status: Date.parse(item.respondBy) <= now ? 'expired' as const : 'cancelled' as const } : item)
 }
 
 export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona, now = Date.now()) {
@@ -64,14 +115,17 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
     const accepted = request.claim?.status === 'accepted'
     const visibleSessions = request.pastSessions.filter(past => own || past.helperName === actor)
     const claimable = canClaim(state,request,actor,now)
-    const { cancelled, claim, session, description, handoffNote, pastSessions: _pastSessions, ...preview } = request
+    const { cancelled, claim, session, description, handoffNote, pastSessions: _pastSessions, invitations: sent = [], ...preview } = request
+    const invite = invitationFor(request,actor)
+    const claimActive = !!claim
+    const invitation = invite ? { id: invite.id, status: shownStatus(invite,claimActive,now), respondBy: invite.respondBy } : null
     const expired = Date.parse(request.availableUntil) - Math.max(now,Date.parse(request.availableFrom)) < request.durationMins * minute
     const status = cancelled ? 'cancelled' : session?.status === 'resolved' ? 'resolved' : accepted ? 'accepted'
       : expired ? 'expired' : claim ? 'claimed' : 'open'
-    if (!own && status === 'open') discovery.push(quickHelpSummary({ ...preview, canClaim: claimable }))
-    if (!own && !helping && !claimable && !visibleSessions.length) continue
+    if (!own && status === 'open' && activeInvitation(request,actor,now)) discovery.push(quickHelpSummary({ ...preview, canClaim: claimable, invitation }))
+    if (!own && !helping && !claimable && !visibleSessions.length && invitation?.status !== 'pending') continue
     const recommendations = own && status === 'open' ? personas.flatMap(name => {
-      if (!canClaim(state,request,name,now)) return []
+      if (!fits(state,request,name,now) || invitationBlocks(invitationFor(request,name),now)) return []
       const capability = state.availability[name]?.find(item => sameCapability(item,request))
       const reasons = ['Declared topic match','Availability fits the session',`Available ${request.meetingMode === 'online' ? 'online' : 'on campus'}`]
       const sameCourse = !!request.courseCode && request.courseCode === capability?.courseCode
@@ -84,7 +138,9 @@ export function readDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPersona,
     requests.push({ ...preview, requesterId: request.requesterName, status, canClaim: claimable, relayed: !!handoffNote,
       description: own || (helping && accepted) ? description : null,
       handoffNote: own || (helping && accepted) ? handoffNote : null,
-      claim: own || helping ? claim : null, pastSessions: visibleSessions, recommendations,
+      claim: own || helping ? claim : null, pastSessions: visibleSessions, recommendations, invitation,
+      invitations: own ? sent.map(item => ({ id: item.id, helperId: item.helperName, helperName: item.helperName,
+        position: item.position, status: shownStatus(item,claimActive,now), respondBy: item.respondBy })) : [],
       session: (own || helping) && session && claim ? { ...session, sharedWindow: sharedWindow(state,request,claim.helperName,now) } : null })
   }
   return { requests, discovery, availability: (state.availability[actor] ?? []).filter(item => Date.parse(item.availableUntil) > now) }
@@ -193,20 +249,58 @@ export function changeDemoQuickHelp(state: DemoQuickHelpState, actor: DemoPerson
       throw new Error('Your proposed fee is above the requester budget.')
     }
     return replace({ ...request, claim: { id: uuid(), helperId: actor, helperName: actor, status: 'pending', claimedAt: iso(now),
-      proposedFeeBdt: fee, agreedFeeBdt: null, feeAgreedAt: null, feeRevisionBdt: null, feeRevisionBy: null } })
+      proposedFeeBdt: fee, agreedFeeBdt: null, feeAgreedAt: null, feeRevisionBdt: null, feeRevisionBy: null },
+      invitations: request.invitations?.map(item => item.helperName === actor && item.status === 'pending'
+        ? { ...item, status: 'accepted' as const } : item) })
+  }
+  if (command.type === 'inviteHelpers') {
+    if (!own || claim || Date.parse(request.availableUntil) - now < request.durationMins * minute) {
+      throw new Error('This request cannot be sent to helpers right now.')
+    }
+    const sent = request.invitations ?? []
+    if (sent.some(item => item.status === 'pending' && Date.parse(item.respondBy) > now)) {
+      throw new Error('Wait for the current invitations to be answered before sending more.')
+    }
+    const picked = command.helperIds.map(name => {
+      const helper = personas.find(persona => persona === name)
+      // Helpers who already answered stay blocked; cancelled and expired rows can be invited again.
+      const blocked = helper && invitationBlocks(invitationFor(request,helper),now)
+      if (!helper || blocked || !fits(state,request,helper,now)) {
+        throw new Error('Some selected helpers are no longer available. Refresh the suggestions and choose again.')
+      }
+      return helper
+    })
+    // Only the first pick is asked right away; the rest queue behind in the chosen order.
+    // Re-invited helpers keep no old row: their fresh invitation replaces it.
+    const fresh = sent.filter(item => !picked.includes(item.helperName))
+    const base = Math.max(0,...sent.map(item => item.position))
+    return replace({ ...request, invitations: [...fresh,...picked.map((helperName,index) => ({ id: uuid(), helperName,
+      position: base + index + 1, status: 'pending' as const, responseMins: command.responseMins,
+      activateAfter: iso(now + index * command.responseMins * minute),
+      respondBy: iso(now + (index + 1) * command.responseMins * minute) }))] })
+  }
+  if (command.type === 'declineInvitation') {
+    const invite = invitationFor(request,actor)
+    if (!invite || shownStatus(invite,!!claim,now) !== 'pending') throw new Error('This invitation is no longer waiting for your answer.')
+    // A decline frees the queue early, so the remaining helpers move up right away.
+    const answered = request.invitations?.map(item => item === invite ? { ...item, status: 'declined' as const } : item) ?? []
+    return replace({ ...request, invitations: rechain(answered,now,now) })
   }
   if (command.type === 'cancelRequest') {
     if (!own || session?.status === 'resolved') throw new Error('This request cannot be cancelled.')
     const pastSessions = claim && session ? [{ claimId: claim.id, helperName: claim.helperName,
       session: { ...session, status: 'cancelled' as const, history: [...session.history,event('cancelled',now)] } },...request.pastSessions] : request.pastSessions
-    return replace({ ...request, cancelled: true, session: null, claim: null, pastSessions })
+    return replace({ ...request, cancelled: true, session: null, claim: null, pastSessions, invitations: closeInvitations(request,now) })
   }
   if (command.type === 'acceptClaim' || command.type === 'declineClaim') {
     if (!own || !claim || claim.id !== command.claimId || claim.status !== 'pending') throw new Error('This claim is no longer pending.')
-    if (command.type === 'declineClaim') return replace({ ...request, claim: null })
+    // Passing on this helper hands the request to the next one in the queue.
+    if (command.type === 'declineClaim') return replace({ ...request, claim: null,
+      invitations: rechain(request.invitations ?? [],now,Date.parse(claim.claimedAt)) })
     if (Date.parse(request.availableUntil) - now < request.durationMins * minute) throw new Error('This request has expired.')
     return replace({ ...request, claim: { ...claim, status: 'accepted', agreedFeeBdt: claim.proposedFeeBdt,
-      feeAgreedAt: claim.proposedFeeBdt !== null ? iso(now) : null }, session: { status: 'awaiting_meetup', meetup: null,
+      feeAgreedAt: claim.proposedFeeBdt !== null ? iso(now) : null }, invitations: closeInvitations(request,now),
+      session: { status: 'awaiting_meetup', meetup: null,
       sharedWindow: null, messages: [], history: [event('claimed',Date.parse(claim.claimedAt)),event('accepted',now)] } })
   }
   return replace(updateSession(state,request,actor,command,now))

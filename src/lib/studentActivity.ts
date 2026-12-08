@@ -9,7 +9,8 @@ export function personalRings(exchange: ExchangeState, actor: string) {
 }
 
 export function personalHelp(requests: QuickHelpRequestView[], actor: string) {
-  return requests.filter(request => request.requesterId === actor || request.claim?.helperId === actor || request.pastSessions.length)
+  return requests.filter(request => request.requesterId === actor || request.claim?.helperId === actor ||
+    request.invitation?.status === 'pending' || request.pastSessions.length)
 }
 
 export function ringSection(ring: Ring): ExchangeSection {
@@ -21,7 +22,8 @@ export function isClosedHelp(request: QuickHelpRequestView) {
 }
 
 export function helpSection(request: QuickHelpRequestView, actor: string): HelpSection {
-  if (isClosedHelp(request) || (!request.claim && request.requesterId !== actor)) return 'history'
+  if (isClosedHelp(request)) return 'history'
+  if (!request.claim && request.requesterId !== actor) return request.invitation?.status === 'pending' ? 'helping' : 'history'
   if (request.session) return 'sessions'
   return request.requesterId === actor ? 'requests' : 'helping'
 }
@@ -53,16 +55,22 @@ export function ongoingActivity(exchange: ExchangeState, rings: Ring[], requests
   const help = requests.filter(request => helpSection(request,actor) !== 'history').map(request => {
     const own = request.requesterId === actor
     const confirmClaim = own && request.claim?.status === 'pending'
+    const answerInvitation = !own && !request.claim && request.invitation?.status === 'pending'
     const meetup = request.session?.meetup
     const confirmMeetup = request.session?.status === 'awaiting_meetup' && meetup && Date.parse(meetup.startsAt) > Date.now()
       && !meetup.confirmedUserIds.includes(actor)
     const resolve = own && request.session?.status === 'help_provided'
     const finish = !own && request.session?.status === 'in_progress'
-    const detail = confirmClaim ? 'Review the helper’s claim' : confirmMeetup ? 'Confirm the meetup'
-      : resolve ? 'Confirm resolution' : finish ? 'Mark help provided' : request.status === 'open' ? 'Waiting for a helper'
-        : request.status === 'claimed' ? 'Waiting for requester approval' : 'View help session'
+    const inQueue = request.invitations.some(item => item.status === 'pending' || item.status === 'queued')
+    // Without a live invitation the request reaches nobody, so the requester has to act.
+    const needsHelpers = own && request.status === 'open' && !request.claim && !inQueue
+    const detail = confirmClaim ? 'Review the helper’s claim' : answerInvitation ? 'Answer the invitation to help'
+      : confirmMeetup ? 'Confirm the meetup' : resolve ? 'Confirm resolution' : finish ? 'Mark help provided'
+        : request.status === 'claimed' ? 'Waiting for requester approval' : request.status !== 'open' ? 'View help session'
+          : needsHelpers ? request.invitations.length ? 'Invitations unanswered — choose more helpers' : 'Choose helpers to invite'
+            : inQueue ? 'Waiting for invited helpers' : 'Waiting for a helper'
     return { href: activityLink('quick-help',helpSection(request,actor),request.id), label: request.title,
-      detail, attention: confirmClaim || !!confirmMeetup || resolve || finish }
+      detail, attention: confirmClaim || answerInvitation || !!confirmMeetup || resolve || finish || needsHelpers }
   })
   return [...swaps,...help].sort((a,b) => Number(b.attention) - Number(a.attention))
 }

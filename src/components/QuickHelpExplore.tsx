@@ -8,7 +8,8 @@ import { skillLabel } from '../lib/skillExchange'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { AuthorLine } from './AuthorLine'
 import { QuickHelpAvailabilityForm } from './QuickHelpForms'
-import { ClaimControl, HelperRecommendations, compensationLabel } from './QuickHelpMatching'
+import { InvitationResponse, InviteHelpers, awaitsInvitedHelper, invitedToHelp } from './QuickHelpInvitations'
+import { ClaimControl, compensationLabel } from './QuickHelpMatching'
 import { QuickHelpArchive, QuickHelpSessionPanel, quickHelpSessionLabels } from './QuickHelpSessionPanel'
 
 const statusLabel: Record<QuickHelpRequestView['status'], string> = {
@@ -57,7 +58,9 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
   const { claim, session } = request
   const target = { helpRequestId: request.id }
   const status = statusLabel[request.status]
-  const label = session ? quickHelpSessionLabels[session.status] : request.relayed && request.status === 'open' ? 'Relayed · Open' : status
+  const invited = !own && !claim && invitedToHelp(request)
+  const label = session ? quickHelpSessionLabels[session.status] : request.status !== 'open' ? status
+    : invited ? 'Invited' : own && awaitsInvitedHelper(request) ? 'Invitation sent' : request.relayed ? 'Relayed · Open' : status
   return <article className="surface help-card">
     <div className="card-head"><h2>{request.title}</h2><span className={'tag status-' + (session?.status ?? request.status)}>{label}</span></div>
     <HelpDetails request={request} />
@@ -65,10 +68,8 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
     {request.handoffNote && <div className="coordination-panel">
       <h3>Latest handoff note</h3><p className="help-description">{request.handoffNote}</p>
     </div>}
-    {own && request.status === 'open' && <>
-      <h3>Suggested helpers</h3>
-      <HelperRecommendations recommendations={request.recommendations} />
-    </>}
+    {own && (request.status === 'open' || request.status === 'claimed') && <InviteHelpers request={request} connection={connection} />}
+    {invited && <InvitationResponse request={request} connection={connection} />}
     {claim && <p>Helper <b>{claim.helperName}</b>
       <span className="meta"> · {identityLine(displayIdentity(claim.helperName,claim.helperProgram,claim.helperFaculty))}</span></p>}
     {claim?.proposedFeeBdt !== null && claim?.proposedFeeBdt !== undefined && claim.status === 'pending' &&
@@ -103,6 +104,7 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
 }
 
 const filters = ['All Requests','My Courses','Urgent','Available Now'] as const
+const showHelping = (requestId: string) => { location.hash = activityLink('quick-help','helping',requestId) }
 
 export function QuickHelpExplore({ connection, courses, item, guest }: {
   connection: QuickHelpConnection; courses: string[]; item?: string; guest: boolean
@@ -125,7 +127,7 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
     })
   return <>
     <details className="surface">
-      <summary>Offer help</summary><p>Add a topic and a time window to become eligible to claim matching requests.</p>
+      <summary>Offer help</summary><p>Add a topic and a time window so students can invite you to matching requests.</p>
       <QuickHelpAvailabilityForm connection={connection} />
       {!!snapshot?.availability.length && <ul className="help-list">
         {snapshot.availability.map(item => <li key={item.topic + ':' + item.meetingMode} className="meta">
@@ -143,18 +145,18 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
         <button key={value} aria-pressed={value === filter} onClick={() => setFilter(value)}>{value}</button>)}</div>
     </>}
     {requests.map(request => <article key={request.id} className="surface help-card opportunity-card">
-      <div className="card-head"><h2>{request.title}</h2><span className={'tag' + (request.urgency === 'urgent' ? ' status-cancelled' : '')}>{request.urgency === 'urgent' ? 'Urgent' : 'Open'}</span></div>
+      <div className="card-head"><h2>{request.title}</h2><span className={'tag' + (request.urgency === 'urgent' ? ' status-cancelled' : '')}>{request.urgency === 'urgent' ? 'Urgent' : 'Invited'}</span></div>
       <HelpDetails request={request} />
-      {request.canClaim ? <ClaimControl request={request} connection={connection} claim={() => {
-        location.hash = activityLink('quick-help','helping',request.id)
-      }} /> : <p className="meta">Your current helper availability does not qualify for this request.</p>}
+      {invitedToHelp(request) ? <InvitationResponse request={request} connection={connection} accepted={() => showHelping(request.id)} />
+        : request.canClaim ? <ClaimControl request={request} connection={connection} claim={() => showHelping(request.id)} />
+          : <p className="meta">Your current helper availability does not qualify for this request.</p>}
     </article>)}
     {!requests.length && <section className="surface">
-      <h2>{item ? 'This request is no longer open' : 'No matching requests'}</h2>
+      <h2>{item ? 'This request is no longer available' : 'No help invitations right now'}</h2>
       {filter === 'My Courses' && !courses.length ? guest
         ? <p>Add a course when declaring your helper availability above.</p>
         : <a className="secondary panel-link" href="#profile">Add courses in Profile</a>
-        : !item && <p>Change your filters or check again later.</p>}
+        : !item && <p>Requests reach you when a requester picks you as a helper. Add your availability above so they can find you.</p>}
     </section>}
   </>
 }

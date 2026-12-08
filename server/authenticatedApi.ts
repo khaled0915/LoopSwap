@@ -95,7 +95,8 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
         response.end(JSON.stringify({ error: error.message }))
       } else {
         console.error(`${operations.name} request failed`, error instanceof Error ? error.name : 'UnknownError',
-          typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined)
+          typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined,
+          error instanceof Error ? error.message : '')
         response.statusCode = 503
         const name = operations.name.charAt(0).toUpperCase() + operations.name.slice(1)
         response.end(JSON.stringify({ error: `${name} is unavailable. Please try again.` }))

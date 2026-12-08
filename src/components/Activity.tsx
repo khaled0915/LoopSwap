@@ -61,7 +61,7 @@ function HelpActivity({ help, actor, requests, section, item, guest }: {
   const selected = requests.filter(request => {
     if (item) return request.id === item
     if (section === 'requests') return request.requesterId === actor && !isClosedHelp(request)
-    if (section === 'helping') return request.claim?.helperId === actor && !isClosedHelp(request)
+    if (section === 'helping') return (request.claim?.helperId === actor || request.invitation?.status === 'pending') && !isClosedHelp(request)
     if (section === 'history') return helpSection(request,actor) === 'history' || request.pastSessions.length > 0
     return helpSection(request,actor) === 'sessions'
   })

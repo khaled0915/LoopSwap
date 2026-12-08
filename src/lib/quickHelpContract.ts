@@ -28,6 +28,13 @@ export type HelperRecommendation = { id: string; name: string; program?: string 
   reasons: string[]; helpMode: HelperMode; defaultRateBdt: number | null; semantic: boolean;
   explanation: string | null; tier: 'best' | 'related' }
 
+// 'queued' is only ever a derived display state: stored rows are 'pending' until answered,
+// and their position in the queue comes from comparing the window with the current time.
+export type InvitationStatus = 'queued' | 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled'
+export type InvitationWindow = 15 | 30 | 60
+export type QuickHelpInvitation = { id: string; helperId: string; helperName: string; helperProgram?: string | null;
+  helperFaculty?: string | null; position: number; status: InvitationStatus; respondBy: string }
+
 type SessionTarget = { helpRequestId: string; claimId: string }
 
 export type QuickHelpSessionCommand = SessionTarget & (
@@ -45,6 +52,8 @@ export type QuickHelpCommand =
   | { type: 'setAvailability'; availability: QuickHelpAvailability }
   | { type: 'claimRequest'; helpRequestId: string; proposedFeeBdt: number | null }
   | { type: 'cancelRequest'; helpRequestId: string }
+  | { type: 'inviteHelpers'; helpRequestId: string; helperIds: string[]; responseMins: InvitationWindow }
+  | { type: 'declineInvitation'; helpRequestId: string }
   | ({ type: 'acceptClaim' } & SessionTarget)
   | ({ type: 'declineClaim' } & SessionTarget)
   | QuickHelpSessionCommand
@@ -82,6 +91,11 @@ export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
     proposedFeeBdt: number | null; agreedFeeBdt: number | null; feeAgreedAt: string | null;
     feeRevisionBdt: number | null; feeRevisionBy: string | null } | null
   recommendations: HelperRecommendation[]
+  // Everyone the requester invited, in priority order. Exactly one is active at a time;
+  // the rest are queued behind it. Empty for every other viewer.
+  invitations: QuickHelpInvitation[]
+  // The viewer's own invitation to help with this request, if any.
+  invitation: Pick<QuickHelpInvitation, 'id' | 'status' | 'respondBy'> | null
   session: QuickHelpSession | null
   pastSessions: QuickHelpPastSession[]
 }
@@ -95,10 +109,10 @@ export type QuickHelpSnapshot = {
 
 export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'requesterProgram' |
   'requesterFaculty' | 'topic' | 'courseCode' | 'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' |
-  'availableUntil' | 'canClaim' | 'compensation' | 'maxBudgetBdt'>
+  'availableUntil' | 'canClaim' | 'compensation' | 'maxBudgetBdt' | 'invitation'>
 
 export function quickHelpSummary({ id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode,
-  urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt }: QuickHelpSummary): QuickHelpSummary {
+  urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation }: QuickHelpSummary): QuickHelpSummary {
   return { id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode, urgency, durationMins,
-    meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt }
+    meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation }
 }

@@ -11,42 +11,51 @@ function feeLabel(helper: HelperRecommendation) {
   return helper.defaultRateBdt ? 'Free or paid · ৳' + helper.defaultRateBdt + ' default' : 'Free or paid'
 }
 
-function RecommendationRow({ helper }: { helper: HelperRecommendation }) {
+type Selection = { picked: string[]; toggle: (helperId: string) => void }
+
+function RecommendationRow({ helper, selection }: { helper: HelperRecommendation; selection?: Selection }) {
+  const order = selection ? selection.picked.indexOf(helper.id) : -1
+  const summary = <span><b>{helper.name}</b><span className="meta"> · {feeLabel(helper)}</span></span>
   return <li>
-    <b>{helper.name}</b><span className="meta"> · {feeLabel(helper)}</span>
+    {selection ? <label className="check"><input type="checkbox" checked={order >= 0}
+      onChange={() => selection.toggle(helper.id)} />{summary}
+      {order >= 0 && <span className="queue-order" aria-label={`priority ${order + 1}`}>{order + 1}</span>}</label> : summary}
     <p className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</p>
     <p className="meta">{helper.reasons.join(' · ')}</p>
     {helper.explanation && <p className="meta ai-explanation">{helper.explanation}</p>}
   </li>
 }
 
-export function HelperRecommendations({ recommendations }: { recommendations: HelperRecommendation[] }) {
+export function HelperRecommendations({ recommendations, selection }: {
+  recommendations: HelperRecommendation[]; selection?: Selection
+}) {
   const best = recommendations.filter(helper => helper.tier === 'best')
   const related = recommendations.filter(helper => helper.tier !== 'best')
   if (!recommendations.length) return <p>No helpers match this topic and time yet.</p>
   return <>
     {!!best.length && <>
       <h3>Best matches</h3>
-      <ul className="help-list">{best.map(helper => <RecommendationRow key={helper.id} helper={helper} />)}</ul>
+      <ul className="help-list">{best.map(helper => <RecommendationRow key={helper.id} helper={helper} selection={selection} />)}</ul>
     </>}
     {!!related.length && <>
       <h3>{best.length ? 'Other relevant helpers' : 'Relevant helpers'}</h3>
-      <ul className="help-list">{related.map(helper => <RecommendationRow key={helper.id} helper={helper} />)}</ul>
+      <ul className="help-list">{related.map(helper => <RecommendationRow key={helper.id} helper={helper} selection={selection} />)}</ul>
     </>}
   </>
 }
 
-export function ClaimControl({ request, connection, claim }: {
-  request: QuickHelpSummary; connection: QuickHelpConnection; claim: () => void
+export function ClaimControl({ request, connection, claim, invited = false }: {
+  request: QuickHelpSummary; connection: QuickHelpConnection; claim: () => void; invited?: boolean
 }) {
   const [editing,setEditing] = useState(false)
   const [fee,setFee] = useState('')
   const paid = request.compensation !== 'free'
+  const verb = invited ? 'Accept' : 'Claim'
   if (!paid) return <button className="action" disabled={!connection.writable} onClick={async () => {
     if (await connection.dispatch({ type: 'claimRequest', helpRequestId: request.id, proposedFeeBdt: null })) claim()
-  }}>Claim request</button>
+  }}>{verb} request</button>
   if (!editing) return <>
-    <button className="action" disabled={!connection.writable} onClick={() => setEditing(true)}>Claim request</button>
+    <button className="action" disabled={!connection.writable} onClick={() => setEditing(true)}>{verb} request</button>
     {request.compensation === 'paid' && <p className="meta">This is a paid request. You will propose your session fee.</p>}
   </>
   async function submit() {
@@ -65,7 +74,7 @@ export function ClaimControl({ request, connection, claim }: {
       <input inputMode="numeric" pattern="[0-9]*" maxLength={6} value={fee} onChange={e => setFee(e.target.value)}
         placeholder="150" required={request.compensation === 'paid'} /></label>
     <button className="action" disabled={!connection.writable}>
-      {request.compensation === 'either' && !fee.trim() ? 'Claim as volunteer' : 'Claim with fee proposal'}</button>
+      {request.compensation === 'either' && !fee.trim() ? verb + ' as volunteer' : verb + ' with fee proposal'}</button>
     <button className="secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>
     <p className="meta">LoopSwap does not process payments. Students arrange payments directly between themselves.</p>
   </form>

@@ -12,6 +12,9 @@ it('shares a guest handoff only after acceptance and keeps old chats with their 
   }
 
   expect(read('Khaled').recommendations.map(helper => helper.name)).toEqual(['Rafi','Nusrat'])
+  // Nothing is claimable until the requester invites someone.
+  expect(() => act('Rafi',{ type:'claimRequest',helpRequestId,proposedFeeBdt:null })).toThrow()
+  act('Khaled',{ type:'inviteHelpers',helpRequestId,helperIds:['Rafi'],responseMins:30 })
   act('Rafi',{ type:'claimRequest',helpRequestId,proposedFeeBdt:null })
   const first = { helpRequestId,claimId:read('Rafi').claim!.id }
   expect(read('Rafi').description).toBeNull()
@@ -24,6 +27,7 @@ it('shares a guest handoff only after acceptance and keeps old chats with their 
   expect(read('Rafi').canClaim).toBe(false)
   expect(read('Rafi').pastSessions[0].session.messages[0].text).toBe('Chat from the first session')
 
+  act('Khaled',{ type:'inviteHelpers',helpRequestId,helperIds:['Nusrat'],responseMins:30 })
   act('Nusrat',{ type:'claimRequest',helpRequestId,proposedFeeBdt:null })
   const second = { helpRequestId,claimId:read('Nusrat').claim!.id }
   expect(read('Nusrat').handoffNote).toBeNull()
@@ -32,4 +36,98 @@ it('shares a guest handoff only after acceptance and keeps old chats with their 
   expect(read('Nusrat').session?.messages).toEqual([])
   expect(read('Nusrat').pastSessions).toEqual([])
   expect(read('Tanvir')).toBeUndefined()
+})
+
+function invitationDemo() {
+  const now = Date.parse('2026-12-06T12:00:00Z')
+  let state = seedQuickHelp(now)
+  const helpRequestId = state.requests[0].id
+  const view = (actor: DemoPersona, at = now) => readDemoQuickHelp(state,actor,at)
+  const read = (actor: DemoPersona, at = now) => view(actor,at).requests.find(request => request.id === helpRequestId)
+  const act = (actor: DemoPersona, command: QuickHelpCommand, at = now) => { state = changeDemoQuickHelp(state,actor,command,at) }
+  const invite = (helperIds: string[], responseMins: 15 | 30 | 60 = 30) =>
+    act('Khaled',{ type:'inviteHelpers',helpRequestId,helperIds,responseMins })
+  const claim = { type:'claimRequest',helpRequestId,proposedFeeBdt:null } as const
+  return { now, helpRequestId, view, read, act, invite, claim }
+}
+
+it('asks one helper at a time and forwards automatically when they decline', () => {
+  const { helpRequestId, view, read, act, invite, claim } = invitationDemo()
+  invite(['Rafi','Nusrat'])
+  expect(read('Khaled')!.invitations).toMatchObject([{ helperName:'Rafi',position:1,status:'pending' },
+    { helperName:'Nusrat',position:2,status:'queued' }])
+  expect(read('Khaled')!.recommendations).toEqual([])
+  expect(read('Rafi')).toMatchObject({ canClaim:true,description:null,invitation:{ status:'pending' },invitations:[] })
+  expect(view('Rafi').discovery[0].invitation?.status).toBe('pending')
+  // The second helper is queued behind the first and cannot see or answer anything yet.
+  expect(read('Nusrat')).toBeUndefined()
+  expect(view('Nusrat').discovery).toEqual([])
+  expect(() => act('Nusrat',claim)).toThrow()
+  expect(() => act('Nusrat',{ type:'declineInvitation',helpRequestId })).toThrow()
+  // A live queue blocks another batch.
+  expect(() => invite(['Tanvir'])).toThrow()
+
+  act('Rafi',{ type:'declineInvitation',helpRequestId })
+  expect(read('Khaled')!.invitations).toMatchObject([{ status:'declined' },{ status:'pending' }])
+  expect(read('Rafi')).toBeUndefined()
+  expect(() => act('Rafi',claim)).toThrow()
+  expect(() => act('Rafi',{ type:'declineInvitation',helpRequestId })).toThrow()
+  expect(read('Nusrat')!.canClaim).toBe(true)
+  act('Nusrat',claim)
+  expect(read('Khaled')!.claim?.helperName).toBe('Nusrat')
+})
+
+it('freezes the queue while the requester reviews and resumes it when they pass', () => {
+  const { helpRequestId, read, act, invite, claim } = invitationDemo()
+  invite(['Rafi','Nusrat'])
+  act('Rafi',claim)
+  expect(read('Khaled')).toMatchObject({ status:'claimed',claim:{ helperName:'Rafi' } })
+  expect(read('Khaled')!.invitations.map(item => item.status)).toEqual(['accepted','queued'])
+  expect(() => act('Nusrat',claim)).toThrow()
+  expect(() => invite(['Tanvir'])).toThrow()
+
+  // The requester passes: the queue resumes with the next helper active.
+  act('Khaled',{ type:'declineClaim',helpRequestId,claimId:read('Khaled')!.claim!.id })
+  expect(read('Khaled')!.invitations.map(item => item.status)).toEqual(['accepted','pending'])
+  expect(read('Nusrat')!.canClaim).toBe(true)
+  act('Nusrat',claim)
+  act('Khaled',{ type:'acceptClaim',helpRequestId,claimId:read('Khaled')!.claim!.id })
+  expect(read('Khaled')).toMatchObject({ status:'accepted',claim:{ helperName:'Nusrat' } })
+  expect(read('Rafi')).toBeUndefined()
+})
+
+it('closes the remaining queue once the requester confirms a helper', () => {
+  const { helpRequestId, read, act, invite, claim } = invitationDemo()
+  invite(['Rafi','Nusrat'])
+  act('Rafi',claim)
+  act('Khaled',{ type:'acceptClaim',helpRequestId,claimId:read('Khaled')!.claim!.id })
+  expect(read('Khaled')!.invitations.map(item => item.status)).toEqual(['accepted','cancelled'])
+  expect(read('Nusrat')).toBeUndefined()
+})
+
+it('expires unanswered guest invitations in order and validates who can be invited', () => {
+  const { now, helpRequestId, read, act, invite, claim } = invitationDemo()
+  expect(() => act('Rafi',{ type:'inviteHelpers',helpRequestId,helperIds:['Nusrat'],responseMins:30 })).toThrow()
+  expect(() => invite(['Tanvir'])).toThrow()
+  expect(() => invite(['Rafi','Rafi'])).toThrow()
+  expect(() => invite([])).toThrow()
+  invite(['Rafi','Nusrat'],15)
+  expect(() => invite(['Rafi'])).toThrow()
+
+  // Inside the first window only Rafi is active; once it lapses Nusrat's turn starts.
+  const duringFirst = now + 10 * 60_000
+  expect(read('Nusrat',duringFirst)).toBeUndefined()
+  const duringSecond = now + 16 * 60_000
+  expect(read('Khaled',duringSecond)!.invitations.map(item => item.status)).toEqual(['expired','pending'])
+  expect(read('Rafi',duringSecond)).toBeUndefined()
+  expect(() => act('Rafi',{ type:'declineInvitation',helpRequestId },duringSecond)).toThrow()
+  expect(read('Nusrat',duringSecond)!.canClaim).toBe(true)
+
+  // Once the whole queue lapses the request reaches nobody until the requester acts again.
+  const afterAll = now + 31 * 60_000
+  expect(read('Khaled',afterAll)!.invitations.map(item => item.status)).toEqual(['expired','expired'])
+  expect(read('Nusrat',afterAll)).toBeUndefined()
+  expect(() => act('Nusrat',claim,afterAll)).toThrow()
+  act('Khaled',{ type:'cancelRequest',helpRequestId },afterAll)
+  expect(read('Khaled',afterAll)).toMatchObject({ status:'cancelled',invitations:[{ status:'expired' },{ status:'expired' }] })
 })
