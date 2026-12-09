@@ -124,6 +124,27 @@ button:disabled { opacity: .5; cursor: default; }
 
 
 
+
+/* Ranked helpers (Stitch 2026) */
+.copilot-rank-strip { display: flex; align-items: flex-start; gap: 10px; border-radius: var(--radius-sm); padding: 12px 14px; margin: 10px 0; background: var(--primary-grad); color: #fff; box-shadow: 0 8px 24px rgba(75,55,240,.2); }
+.copilot-rank-strip p { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.92); }
+.copilot-rank-strip strong { color: #fff; }
+.copilot-rank-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.2); font-size: 15px; flex: none; margin-top: 1px; }
+.helper-tier { display: flex; align-items: center; gap: 7px; font-size: 16px; margin: 14px 0 8px; }
+.qh-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-ink); font-size: 12px; font-weight: 800; }
+ul.helper-cards { display: grid; gap: 10px; }
+.helper-card { border: none !important; padding: 0 !important; }
+.helper-select { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 8px 24px rgba(31,27,75,.06); cursor: pointer; }
+label.helper-select:has(input:checked) { outline: 2px solid var(--coral); outline-offset: -2px; }
+.helper-select input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.helper-select:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.helper-avatar { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 800; font-size: 15px; flex: none; }
+.helper-rank { position: absolute; top: -5px; left: -5px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--coral); color: #fff; font-size: 10.5px; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.helper-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13.5px; }
+.helper-text .meta { font-size: 11.5px; }
+.helper-reasons { font-size: 12px; color: var(--teal-ink); font-weight: 600; }
+.helper-fee { justify-self: start; align-self: flex-start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-ink); font-size: 11px; font-weight: 700; }
+
 /* Swap Ring detail (Stitch 2026) */
 .ring-caption { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 4px 0; line-height: 1.5; }
 .ring-plan-title { margin: 16px 0 6px; font-size: 15px; }

@@ -15,14 +15,21 @@ type Selection = { picked: string[]; toggle: (helperId: string) => void }
 
 function RecommendationRow({ helper, selection }: { helper: HelperRecommendation; selection?: Selection }) {
   const order = selection ? selection.picked.indexOf(helper.id) : -1
-  const summary = <span><b>{helper.name}</b><span className="meta"> · {feeLabel(helper)}</span></span>
-  return <li>
-    {selection ? <label className="check"><input type="checkbox" checked={order >= 0}
-      onChange={() => selection.toggle(helper.id)} />{summary}
-      {order >= 0 && <span className="queue-order" aria-label={`priority ${order + 1}`}>{order + 1}</span>}</label> : summary}
-    <p className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</p>
-    <p className="meta">{helper.reasons.join(' · ')}</p>
-    {helper.explanation && <p className="meta ai-explanation">{helper.explanation}</p>}
+  const inner = <>
+    <span className="helper-avatar" aria-hidden="true">{helper.name[0]}
+      {order >= 0 && <span className="helper-rank" aria-label={`priority ${order + 1}`}>{order + 1}</span>}
+    </span>
+    <span className="helper-text">
+      <b>{helper.name}</b>
+      <span className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</span>
+      <span className="helper-reasons">{helper.reasons.join(' · ')}</span>
+      {helper.explanation && <span className="meta ai-explanation">{helper.explanation}</span>}
+      <span className="helper-fee">{feeLabel(helper)}</span>
+    </span>
+  </>
+  return <li className="helper-card">
+    {selection ? <label className="helper-select"><input type="checkbox" checked={order >= 0}
+      onChange={() => selection.toggle(helper.id)} />{inner}</label> : <div className="helper-select">{inner}</div>}
   </li>
 }
 
@@ -34,12 +41,12 @@ export function HelperRecommendations({ recommendations, selection }: {
   if (!recommendations.length) return <p>No helpers match this topic and time yet.</p>
   return <>
     {!!best.length && <>
-      <h3>Best matches</h3>
-      <ul className="help-list">{best.map(helper => <RecommendationRow key={helper.id} helper={helper} selection={selection} />)}</ul>
+      <h3 className="helper-tier">Best matches<span className="qh-count" aria-hidden="true">{best.length}</span></h3>
+      <ul className="help-list helper-cards">{best.map(helper => <RecommendationRow key={helper.id} helper={helper} selection={selection} />)}</ul>
     </>}
     {!!related.length && <>
-      <h3>{best.length ? 'Other relevant helpers' : 'Relevant helpers'}</h3>
-      <ul className="help-list">{related.map(helper => <RecommendationRow key={helper.id} helper={helper} selection={selection} />)}</ul>
+      <h3 className="helper-tier">{best.length ? 'Other relevant helpers' : 'Relevant helpers'}<span className="qh-count" aria-hidden="true">{related.length}</span></h3>
+      <ul className="help-list helper-cards">{related.map(helper => <RecommendationRow key={helper.id} helper={helper} selection={selection} />)}</ul>
     </>}
   </>
 }
