@@ -55,6 +55,9 @@ export function ProjectDetail({ view, connection, viewerId }: {
       <AuthorLine name={view.ownerName} program={view.ownerProgram} faculty={view.ownerFaculty} />
       <p className="meta">{view.category} · {view.duration} · {view.collaboration}</p>
       <p>{view.description}</p>
+      {!!view.requiredSkills.length && <div className="proj-skill-chips">{view.requiredSkills.map(skill =>
+        <span key={skill}>{skill}</span>)}</div>}
+      <div className="proj-seats" aria-hidden="true"><span style={{ width: Math.min(100, view.members.length / view.maxTeamSize * 100) + '%' }} /></div>
       <dl className="application-detail">
         <dt>Objectives</dt><dd>{view.objectives}</dd>
         <dt>Required skills</dt><dd>{view.requiredSkills.join(', ')}</dd>

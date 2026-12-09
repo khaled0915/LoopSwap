@@ -148,7 +148,7 @@ export function QuickHelpSessionPanel({ request, connection, userId, guest }: {
       </>}
     </div>
     <FeePanel request={request} connection={connection} userId={userId} />
-    <ChatPanel title="Quick Help chat" messages={session.messages} writable={connection.writable}
+    <ChatPanel title="Quick Help chat" messages={session.messages} writable={connection.writable} viewerId={userId} tone="coral"
       name={id => id === request.requesterId ? request.requesterName : claim.helperName}
       send={status === 'resolved' ? undefined : text => connection.dispatch({ ...target, type: 'sendMessage', text })} />
     {!requester && status !== 'resolved' && <RelayForm writable={connection.writable}

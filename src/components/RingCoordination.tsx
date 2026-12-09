@@ -27,7 +27,7 @@ function MeetupPanel({ ring, demo, userId }: { ring: Ring; demo: Demo; userId: s
 export function RingCoordination({ ring, demo, userId, members }: { ring: Ring; demo: Demo; userId: string; members: Intent[] }) {
   return <>
     <MeetupPanel ring={ring} demo={demo} userId={userId} />
-    <ChatPanel title="Ring chat" messages={ring.messages ?? []} writable={demo.writable}
+    <ChatPanel title="Ring chat" messages={ring.messages ?? []} writable={demo.writable} viewerId={userId} tone="indigo"
       name={id => members.find(member => member.userId === id)?.userName ?? 'Ring member'}
       send={ring.status === 'locked' ? text => demo.dispatch({ type: 'sendMessage', ringId: ring.id, userId, text }) : undefined} />
   </>

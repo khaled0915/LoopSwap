@@ -31,18 +31,23 @@ export function MeetupForm({ save, writable, mode, initialTime = '', initialLink
   </form>
 }
 
-export function ChatPanel({ title, messages, name, writable, send }: {
+export function ChatPanel({ title, messages, name, writable, send, viewerId, tone = 'indigo' }: {
   title: string; messages: ChatMessage[]; name: (userId: string) => string
-  writable: boolean; send?: (text: string) => Promise<boolean>
+  writable: boolean; send?: (text: string) => Promise<boolean>; viewerId?: string; tone?: 'indigo' | 'coral' | 'teal'
 }) {
   const [text,setText] = useState('')
-  return <div className="coordination-panel">
+  return <div className={`coordination-panel chat-tone-${tone}`}>
     <h3>{title}</h3>
-    {messages.length ? <ol className="chat-list" aria-label="Messages">{messages.map(message => <li key={message.id}>
-      <b>{name(message.userId)}</b>
-      <time dateTime={message.sentAt}>{formatDhaka(message.sentAt)}</time>
-      <p>{message.text}</p>
-    </li>)}</ol> : <p>No messages yet.</p>}
+    {messages.length ? <ol className="chat-list bubble-chat" aria-label="Messages">{messages.map(message => {
+      const own = viewerId !== undefined && message.userId === viewerId
+      return <li key={message.id} className={own ? 'bubble-row own' : 'bubble-row'}>
+        <div className={own ? 'bubble own' : 'bubble'}>
+          {!own && <b className="bubble-name">{name(message.userId)}</b>}
+          <p>{message.text}</p>
+          <time dateTime={message.sentAt}>{formatDhaka(message.sentAt)}</time>
+        </div>
+      </li>
+    })}</ol> : <p>No messages yet.</p>}
     {send && <form onSubmit={async e => {
       e.preventDefault()
       const sent = text

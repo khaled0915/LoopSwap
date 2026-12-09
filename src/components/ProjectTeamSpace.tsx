@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Crown, UserMinus, UserRoundX } from 'lucide-react'
+import { Crown, Lock, UserMinus, UserRoundX } from 'lucide-react'
 import type { ProjectView } from '../lib/projectContract'
 import type { ProjectsConnection } from '../lib/useProjects'
 import { AuthorLine } from './AuthorLine'
@@ -24,6 +24,7 @@ export function ProjectTeamSpace({ view, connection, viewerId }: {
 
   return <section aria-label="Team space">
     <h2>Team ({view.members.length} of {view.maxTeamSize})</h2>
+    <p className="team-privacy"><Lock size={13} aria-hidden="true" /> Only accepted team members can read this chat</p>
     <div className="surface">
       <ul className="member-list">
         {view.members.map(member => <li key={member.id} className="member-row">
@@ -46,7 +47,7 @@ export function ProjectTeamSpace({ view, connection, viewerId }: {
       {!!view.openSeats && view.status === 'open' &&
         <p className="meta">{view.openSeats} seat{view.openSeats === 1 ? '' : 's'} still open.</p>}
     </div>
-    <ChatPanel title="Team chat" messages={view.messages} writable={connection.writable}
+    <ChatPanel title="Team chat" messages={view.messages} writable={connection.writable} viewerId={viewerId} tone="teal"
       name={userId => view.members.find(member => member.id === userId)?.name
         ?? view.messages.find(message => message.userId === userId)?.authorName ?? 'Former member'}
       send={view.status === 'closed' || view.status === 'completed' ? undefined

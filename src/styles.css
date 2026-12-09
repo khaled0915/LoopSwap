@@ -125,6 +125,39 @@ button:disabled { opacity: .5; cursor: default; }
 
 
 
+
+/* Project detail + team chat (Stitch 2026) */
+.proj-skill-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.proj-skill-chips span { padding: 4px 11px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-ink); font-size: 11.5px; font-weight: 650; }
+.proj-seats { height: 8px; border-radius: 999px; background: var(--surface-shade, #ede4ff); overflow: hidden; margin: 10px 0 2px; }
+.proj-seats span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0ea5a4, #0b8685); }
+.applicant-head { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 8px; }
+.match-badge { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.match-badge[data-score="high"] { background: #d7f5e4; color: #14532d; }
+.match-badge[data-score="mid"] { background: #fef3c7; color: #92400e; }
+.match-badge[data-score="low"] { background: #f1f0f5; color: var(--muted); }
+.applicant-head .compatibility { flex-basis: 100%; margin: 2px 0 0; }
+.team-privacy { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 10px; padding: 8px 12px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-ink); font-size: 12px; font-weight: 650; }
+.member-row { display: flex; align-items: center; gap: 10px; }
+
+/* Bubble chat (shared, per-service accent) */
+ol.bubble-chat { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 44dvh; }
+.bubble-chat li { border: none !important; padding: 0 !important; display: flex; }
+.bubble-row.own { justify-content: flex-end; }
+.bubble { max-width: 82%; padding: 9px 12px; border-radius: 16px 16px 16px 4px; background: var(--surface-shade, #f1edf9); font-size: 13.5px; }
+.bubble p { margin: 0; white-space: pre-wrap; }
+.bubble time { display: block; font-size: 10px; margin-top: 4px; opacity: .75; }
+.bubble-name { display: block; font-size: 11px; margin-bottom: 2px; color: var(--primary); }
+.bubble.own { border-radius: 16px 16px 4px 16px; color: #fff; }
+.chat-tone-indigo .bubble.own { background: var(--primary-grad); }
+.chat-tone-indigo .bubble.own .bubble-name { color: #fff; }
+.chat-tone-teal .bubble.own { background: linear-gradient(135deg, #0ea5a4, #0b8685); }
+.chat-tone-teal .bubble-name { color: var(--teal-ink); }
+.chat-tone-coral .bubble.own { background: linear-gradient(135deg, #ff7a59, #e85a37); }
+.chat-tone-coral .bubble-name { color: var(--coral-ink); }
+.bubble.own .bubble-name { color: rgba(255,255,255,.85); }
+.bubble.own time { color: rgba(255,255,255,.85); opacity: 1; }
+
 /* Ranked helpers (Stitch 2026) */
 .copilot-rank-strip { display: flex; align-items: flex-start; gap: 10px; border-radius: var(--radius-sm); padding: 12px 14px; margin: 10px 0; background: var(--primary-grad); color: #fff; box-shadow: 0 8px 24px rgba(75,55,240,.2); }
 .copilot-rank-strip p { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.92); }
