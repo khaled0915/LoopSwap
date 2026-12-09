@@ -94,7 +94,7 @@ On **Create** and **Explore**, choose **Skill Exchange** to trade skills through
 3. Switch to the helper, claim the request, then switch back to the requester and accept the helper. Both can now see the request details and private chat.
 4. One participant proposes a meetup within the shared availability and the other confirms it. Start the session, mark help provided as the helper, and confirm resolution as the requester. **Still need help** returns the same session to in progress. Completed sessions retain read-only history.
 
-`GET /api/quick-help` and `POST /api/quick-help` require an authenticated user with a profile. [The shared contract](src/lib/quickHelpContract.ts) defines the snapshot and commands. Send the Supabase bearer token and a `{ requestId, command }` body for writes. Reuse the UUID for a retry of the same command.
+
 
 ### Try Help Relay
 
@@ -110,4 +110,4 @@ The campus board requires a confirmed AIUB student email. Showcase accounts use 
 
 On your own open question, **Get Direct Help** copies the question into a separate Quick Help draft. It never submits the draft and asks before replacing an edited Quick Help draft. The question author can accept one reply from another student; accepting it resolves the question, blocks further replies, and protects the accepted reply from deletion. Reopening the question clears the accepted solution and returns it to unresolved. Discussions can be closed and reopened but do not accept solutions.
 
-`GET /api/community` and `POST /api/community` use the same bearer-token and `{ requestId, command }` conventions as Quick Help. Use `?post=<id>` for a thread and `?mine=posts` or `?mine=replies` for Activity.
+
