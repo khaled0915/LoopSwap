@@ -66,7 +66,7 @@ main { padding: 16px 16px calc(108px + env(safe-area-inset-bottom)); }
 .eyebrow { gap: 5px; color: var(--muted); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .08em; }
 h1 { font-size: 28px; font-weight: 750; line-height: 1.15; letter-spacing: -.04em; margin: 4px 0 8px; }
 .intro { color: var(--muted); font-size: 15px; line-height: 1.5; margin-bottom: 16px; }
-.ring-card { background: var(--lavender); border-radius: 18px; padding: 16px; color: var(--primary); }
+.ring-card { background: var(--surface); border-radius: var(--radius); padding: 16px; color: var(--ink); box-shadow: 0 8px 24px rgba(31,27,75,.08); }
 .card-head, .action { justify-content: space-between; gap: 8px; }
 h2 { font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
 .tag { padding: 3px 8px; border-radius: 20px; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 700; text-transform: capitalize; }
@@ -74,9 +74,13 @@ h2 { font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
 .tag.status-completed, .tag.status-resolved { background: var(--sage); color: var(--sage-ink); }
 .tag.status-cancelled, .tag.status-expired { background: var(--peach); color: #6a4b2a; }
 .ring-card svg { width: 100%; margin-top: 14px; text-anchor: middle; }
-.edge-label { font-size: 11px; fill: #574470; font-weight: 650; }
-.node circle { fill: #382b4c; }
-.node text { fill: #fff; font-size: 15px; font-weight: 700; }
+.edge-label { font-size: 10.5px; fill: #005c5b; font-weight: 700; }
+.edge-chip { fill: #7df5f4; stroke: #ffffff; stroke-width: 1.5; }
+.loop-hub { fill: #ede4ff; stroke: #ffffff; stroke-width: 2; }
+.loop-hub-icon { font-size: 20px; fill: #4b37f0; font-weight: 800; text-anchor: middle; }
+.you-badge { fill: #4b37f0; stroke: #ffffff; stroke-width: 1.5; }
+.you-badge-text { font-size: 8.5px; fill: #ffffff; font-weight: 800; text-anchor: middle; }
+.node text { font-size: 15px; font-weight: 700; }
 .node-name { fill: #372a4a; font-size: 12px; font-weight: 650; }
 .action { min-height: 52px; border-radius: 999px; background: var(--primary-grad); color: white; font-weight: 700; padding: 12px 16px; justify-content: center; box-shadow: 0 6px 16px rgba(75,55,240,.25); }
 .action:hover, .secondary:hover, .chips button:hover, nav a:hover { filter: brightness(.97); }
@@ -118,6 +122,21 @@ button:disabled { opacity: .5; cursor: default; }
 
 
 
+
+
+/* Swap Ring detail (Stitch 2026) */
+.ring-caption { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 4px 0; line-height: 1.5; }
+.ring-plan-title { margin: 16px 0 6px; font-size: 15px; }
+ul.ring-plan { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ring-plan li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: #f7f3fd; }
+.ring-plan-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 800; font-size: 14px; flex: none; }
+.ring-plan-text { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: 13px; }
+.ring-plan-skills { font-size: 12px; color: var(--primary); font-weight: 600; }
+.ring-plan-status { flex: none; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.ring-plan-status.confirmed { background: #d7f5e4; color: #14532d; }
+.ring-plan-status.done { background: #d7f5e4; color: #14532d; }
+.ring-plan-status.pending { background: #fef3c7; color: #92400e; }
+.ring-card .handoff { background: var(--primary-soft); color: var(--ink); }
 
 /* Profile (Stitch 2026) */
 .profile-hero { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }

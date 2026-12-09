@@ -1,0 +1,22 @@
+# Stitch screen IDs (project 1944497201797112577)
+LoopSwap AIUB — Home = 55bc4860f7c4401f8f5007f178a63aea
+LoopSwap AIUB — Explore (Skill Exchange) = 0912eb6003e243ac87979d122698db84
+LoopSwap AIUB — Explore (Projects) = 52f1e3f7f0a64257aa02c0036994b90f
+LoopSwap AIUB — Explore (Quick Help) = ef68b0efa6e845fa9e00bf9b77e01c83
+LoopSwap AIUB — Explore (Community) = e70199f95fc14835a8bf9a6c127d87dd
+LoopSwap AIUB — Create = ad81924ddbdc4db3aa599b2cc59a5314
+LoopSwap AIUB — New Project = ef851d72a595478cb71443c59f6a4883
+LoopSwap AIUB — Activity = 8d3cde15f576424f959b656247cdefe9
+LoopSwap AIUB — Profile = 21994b12dd9e49f988699ed0b9e9ed3e
+LoopSwap AIUB — Swap Ring Detail = 11fbf23105fc4a9884eb293a9d8f2f25
+LoopSwap AIUB — Ranked Helpers = 037fd4e5b53d45db95f2b17c8c559569
+LoopSwap AIUB — Project Detail (Owner) = 4631aed846094bcb9a8b62160bf95927
+LoopSwap AIUB — Copilot Chat Sheet = 265b00ad789a45aa8d7b652ba6bd406a
+LoopSwap AIUB — Team Space Chat = 00c87a3412794602a80f69886c42203e
+LoopSwap AIUB — Community Thread = 542dd926e1f648c1bec8aae01857770f
+LoopSwap AIUB — Leaderboard = f19133d0cdc846029b147c8425759912
+LoopSwap AIUB — Welcome & Sign-In = da614cafd40f4a158c6f22be1faac2c6
+LoopSwap AIUB — Notifications = 17b17bb2716c4997b2d653e8c25035c8
+# Method: mcp_call_tool stitch get_screen {name: "projects/1944497201797112577/screens/<id>"} -> htmlCode file id -> download file -> JSON dataString contains HTML. Save to local file, grep text content.
+# DONE SO FAR (committed+pushed): Foundation+Home, Explore x4, Create, Activity, Profile (commit 285a369). Remaining todos: Swap Ring detail (in_progress, next), Quick Help ranked helpers+session, Project detail owner review+team chat, Community thread+demo copilot summary, Copilot sheet, Leaderboard+Notifications+Welcome.
+# Verify: vite on port 5174, npm run test (expect 94/94, 52 skipped), npm run build, overflow check at 375px. Never commit/push (user does). Update 3 docs files after each screen. Honest-data rule: no fabricated features; document deviations.
