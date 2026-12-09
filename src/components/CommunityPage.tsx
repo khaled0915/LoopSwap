@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { CheckCircle2, HelpCircle, MessageCircle, ThumbsUp, X } from 'lucide-react'
 import { communityCategories, type CommunityPostSummary, type CommunityPostType, type CommunityThread as Thread } from '../lib/communityContract'
 import { formatDhaka } from '../lib/dhakaTime'
-import { exploreLink, type CommunitySection } from '../lib/navigation'
+import { createLink, exploreLink, type CommunitySection } from '../lib/navigation'
 import { useCommunity } from '../lib/useCommunity'
-import { AuthorLine } from './AuthorLine'
+import { initials } from '../lib/profileDetails'
 import { LoadingScreen } from './DemoFeedback'
 import { CommunityPostForm } from './CommunityPostForm'
 import { CommunityThread } from './CommunityThread'
@@ -21,15 +21,49 @@ function CommunityFeedback({ connection }: { connection: ReturnType<typeof useCo
   </>
 }
 
+function timeAgo(value: string) {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000))
+  if (mins < 2) return 'just now'
+  if (mins < 60) return mins + 'm'
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return hours + 'h'
+  const days = Math.floor(hours / 24)
+  if (days < 7) return days + 'd'
+  const weeks = Math.floor(days / 7)
+  if (weeks < 5) return weeks + 'w'
+  return formatDhaka(value)
+}
+
+const statusText: Record<CommunityPostSummary['status'], string> = {
+  unresolved: 'Open', active: 'Open', resolved: 'Resolved', closed: 'Closed',
+}
+
 function PostCard({ post, activity = false }: { post: CommunityPostSummary; activity?: boolean }) {
-  return <article className="surface community-card">
-    <div className="card-head"><h2>{post.title}</h2><span className={'tag community-tag status-' + post.status}>{post.status}</span></div>
-    <AuthorLine name={post.authorName} program={post.authorProgram} faculty={post.authorFaculty} />
-    <p className="meta">{post.type} · {post.category}{post.courseName ? ' · ' + post.courseName : ''}{post.courseCode ? ' · ' + post.courseCode : ''}</p>
-    <p>{post.excerpt}</p>
-    <p className="meta">{post.replyCount} replies · {post.helpfulCount} helpful · {formatDhaka(post.createdAt)}{post.edited ? ' · edited' : ''}</p>
-    {activity && <p className="meta">{post.own ? 'Your post' : 'You replied'} · {post.replied ? 'You have replied' : 'No reply from you'}</p>}
-    <a className="secondary panel-link" href={exploreLink('community',post.id)}>Open thread</a>
+  return <article className="surface comm-card">
+    <div className="comm-top">
+      <span className="comm-cat">{post.category}</span>
+      {post.courseCode && <span className="comm-course">{post.courseCode}</span>}
+      <span className={'comm-status comm-status-' + post.status}>{statusText[post.status]}
+        <span className="visually-hidden">{post.status}</span></span>
+    </div>
+    <h2 className="comm-title"><a href={exploreLink('community',post.id)}>{post.title}</a></h2>
+    <p className="comm-excerpt">{post.excerpt}</p>
+    <div className="comm-bottom">
+      <span className="comm-author">
+        <span className="mini-avatar" aria-hidden="true">{initials(post.authorName)}</span>
+        <span className="comm-author-name">{post.authorName}{post.authorProgram ? ' · ' + post.authorProgram : ''}</span>
+        <span aria-hidden="true">·</span>
+        <span>{timeAgo(post.createdAt)}{post.edited ? ' · edited' : ''}</span>
+      </span>
+      <p className="comm-stats">
+        <span><MessageCircle size={13} aria-hidden="true" />{post.replyCount} replies</span>
+        <span><ThumbsUp size={13} aria-hidden="true" />{post.helpfulCount} helpful</span>
+      </p>
+    </div>
+    {post.status === 'resolved' && <div className="comm-accepted">
+      <CheckCircle2 size={15} aria-hidden="true" /><span>Answer accepted</span>
+    </div>}
+    {activity && <p className="meta comm-activity">{post.own ? 'Your post' : 'You replied'} · {post.replied ? 'You have replied' : 'No reply from you'}</p>}
   </article>
 }
 
@@ -62,6 +96,10 @@ function ExploreCommunity({ posts }: { posts: CommunityPostSummary[] }) {
     {!visible.length && <section className="surface"><h2>No matching community posts</h2>
       <p>Search covers the 100 most recent posts. Change the search or category, or start the conversation yourself.</p>
     </section>}
+    <a className="comm-upsell" href={createLink('community')}>
+      <HelpCircle size={18} aria-hidden="true" />
+      <span><b>Can’t find your question?</b><small>Ask the community</small></span>
+    </a>
   </>
 }
 

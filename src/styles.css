@@ -113,6 +113,37 @@ button:disabled { opacity: .5; cursor: default; }
 .inline-action, .surface button.inline-action { display: inline-block; width: auto; min-height: 32px; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; font-weight: 650; color: var(--primary); background: var(--primary-soft); border: 1px solid #c3addd; border-radius: 999px; vertical-align: baseline; }
 
 
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Explore — Community (Stitch 2026) */
+.comm-card { display: grid; gap: 9px; padding: 16px; position: relative; }
+.comm-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.comm-cat { padding: 3px 10px; border-radius: 999px; background: var(--pink-soft); color: var(--pink-ink); font-size: 11px; font-weight: 700; }
+.comm-course { padding: 3px 10px; border-radius: 999px; background: #f2ecf9; color: var(--muted); font-size: 11px; font-weight: 700; }
+.comm-status { margin-left: auto; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #f2ecf9; color: var(--muted); }
+.comm-status-resolved { background: var(--sage); color: var(--sage-ink); }
+.comm-status-unresolved, .comm-status-active { background: var(--pink-soft); color: var(--pink-ink); }
+.comm-title { font-size: 16px; line-height: 1.3; margin: 0; }
+.comm-title a { color: var(--ink); text-decoration: none; }
+.comm-title a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
+.comm-title a:hover { color: var(--pink-ink); }
+.comm-excerpt { font-size: 13px; color: var(--muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.comm-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.comm-author { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted); }
+.comm-author .mini-avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--pink); color: #fff; font-size: 10px; font-weight: 800; flex: none; }
+.comm-author-name { font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comm-stats { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); flex: none; margin: 0; }
+.comm-stats span { display: inline-flex; align-items: center; gap: 4px; }
+.comm-accepted { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding-top: 9px; color: var(--sage-ink); font-size: 12px; font-weight: 700; }
+.comm-activity { margin: 0; color: var(--amber); font-weight: 650; }
+.comm-upsell { display: flex; align-items: center; gap: 11px; border-radius: var(--radius); border: 1.5px dashed #f0a8c4; background: var(--pink-soft); padding: 14px 16px; margin-bottom: 15px; color: var(--pink-ink); text-decoration: none; }
+.comm-upsell svg { flex: none; }
+.comm-upsell span { display: grid; }
+.comm-upsell b { font-size: 14px; }
+.comm-upsell small { font-size: 12px; opacity: .8; }
+.comm-upsell:active { transform: scale(.99); }
+
 /* Explore — Quick Help (Stitch 2026) */
 .qh-privacy { display: flex; align-items: flex-start; gap: 12px; border-radius: var(--radius-sm); background: var(--coral-soft); padding: 13px 14px; margin-bottom: 14px; }
 .qh-privacy-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #ffd9c9; color: var(--coral); flex: none; margin-top: 1px; }
