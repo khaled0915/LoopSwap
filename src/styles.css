@@ -126,6 +126,21 @@ button:disabled { opacity: .5; cursor: default; }
 
 
 
+
+/* Community thread (Stitch 2026) */
+.thread-question { border-left: 4px solid var(--pink, #e1438a); }
+.thread-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.thread-chip { padding: 4px 11px; border-radius: 999px; background: #f1edf9; color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.thread-chip.pink { background: var(--pink-soft, #fde8f1); color: var(--pink-ink, #a1205c); }
+.thread-question h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.35; }
+.reply-card.accepted-reply { border-left: 4px solid #0ea5a4; background: linear-gradient(0deg, rgba(125,245,244,.09), rgba(125,245,244,.09)), var(--surface); }
+.accepted-pill { background: #d7f5e4 !important; color: #14532d !important; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 3px; }
+.copilot-summary { margin: 14px 0; padding: 13px 14px; border-radius: var(--radius); background: linear-gradient(135deg, #f3efff, #eef4ff); border: 1px solid #ddd2f7; }
+.copilot-summary p { margin: 0; font-size: 13px; line-height: 1.55; }
+.copilot-summary p + p { margin-top: 6px; font-size: 11px; }
+.copilot-summary-icon { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 7px; border-radius: 7px; background: var(--primary-grad); color: #fff; font-size: 12px; vertical-align: -5px; }
+.copilot-summary strong { color: var(--primary); }
+
 /* Project detail + team chat (Stitch 2026) */
 .proj-skill-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .proj-skill-chips span { padding: 4px 11px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-ink); font-size: 11.5px; font-weight: 650; }

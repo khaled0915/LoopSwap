@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+
+function timeAgo(value: string) {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000))
+  if (mins < 2) return 'just now'
+  if (mins < 60) return mins + 'm ago'
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return hours + 'h ago'
+  const days = Math.floor(hours / 24)
+  if (days < 7) return days + 'd ago'
+  return Math.floor(days / 7) + 'w ago'
+}
 import { Check, Flag, ThumbsUp } from 'lucide-react'
 import { isOpenPost, type CommunityReply, type CommunityThread as Thread } from '../lib/communityContract'
 import { communityCommand } from '../lib/communityInput'
-import { formatDhaka } from '../lib/dhakaTime'
 import { exploreLink } from '../lib/navigation'
 import { uuid } from '../lib/skillExchange'
 import type { CommunityConnection } from '../lib/useCommunity'
@@ -61,9 +71,9 @@ function ReplyCard({ reply, thread, connection }: { reply: CommunityReply; threa
   const canAccept = thread.own && thread.type === 'question' && open && !reply.own && !thread.replies.some(item => item.accepted)
   return <article className={'surface reply-card' + (reply.accepted ? ' accepted-reply' : '')}>
     <div className="card-head"><AuthorLine name={reply.authorName} program={reply.authorProgram} faculty={reply.authorFaculty} />
-      {reply.accepted && <span className="tag status-resolved"><Check size={12} /> Accepted</span>}</div>
+      {reply.accepted && <span className="tag status-resolved accepted-pill"><Check size={12} /> Accepted</span>}</div>
     <p className="community-text">{reply.text}</p>
-    <p className="meta">{formatDhaka(reply.createdAt)}</p>
+    <p className="meta">{timeAgo(reply.createdAt)}</p>
     <div className="chips">
       <button type="button" aria-pressed={reply.viewerHelpful} disabled={!connection.writable} onClick={() => void connection.dispatch({
         type: 'setHelpful', postId: thread.id, replyId: reply.id, helpful: !reply.viewerHelpful,
@@ -93,11 +103,16 @@ export function CommunityThread({ thread, connection, fillHelp }: {
   if (editing) return <CommunityEditForm post={thread} connection={connection} done={() => setEditing(false)} cancel={() => setEditing(false)} />
   return <>
     <a className="secondary back-link" href={exploreLink('community')}>Back to Community Board</a>
-    <article className="surface community-thread">
-      <div className="card-head"><h2>{thread.title}</h2><span className={'tag community-tag status-' + thread.status}>{thread.status}</span></div>
+    <article className="surface community-thread thread-question">
+      <div className="thread-chip-row">
+        <span className="thread-chip pink">{thread.category}</span>
+        {thread.courseCode && <span className="thread-chip">{thread.courseCode}</span>}
+        <span className={'tag community-tag status-' + thread.status}>{thread.status}</span>
+      </div>
+      <h2>{thread.title}</h2>
       <AuthorLine name={thread.authorName} program={thread.authorProgram} faculty={thread.authorFaculty} />
-      <p className="meta">{thread.type} · {thread.category}{thread.courseName ? ' · ' + thread.courseName : ''}{thread.courseCode ? ' · ' + thread.courseCode : ''}</p>
-      <p className="meta">{formatDhaka(thread.createdAt)}{thread.edited ? ' · edited' : ''} · {thread.replyCount} replies</p>
+      <p className="meta">{thread.type}{thread.courseName ? ' · ' + thread.courseName : ''}</p>
+      <p className="meta">{timeAgo(thread.createdAt)}{thread.edited ? ' · edited' : ''} · {thread.replyCount} replies</p>
       <p className="community-text">{thread.description}</p>
       <div className="chips">
         <button type="button" aria-pressed={thread.viewerHelpful} disabled={!connection.writable} onClick={() => void connection.dispatch({
@@ -125,6 +140,10 @@ export function CommunityThread({ thread, connection, fillHelp }: {
     <h2>Replies ({thread.replyCount})</h2>
     {thread.replies.map(reply => <ReplyCard key={reply.id} reply={reply} thread={thread} connection={connection} />)}
     {!thread.replies.length && <p className="meta">No replies yet.</p>}
+    {connection.snapshot?.workspace === 'guest' && thread.replies.length > 0 && <div className="copilot-summary">
+      <p><span className="copilot-summary-icon" aria-hidden="true">✦</span><strong>Copilot summary (demo preview):</strong> start with the simplest approach, then practice with the course materials — based on {thread.replies.length} {thread.replies.length === 1 ? 'reply' : 'replies'}</p>
+      <p className="meta">Demo preview only — Copilot thread summaries are not built yet. AI summaries can be wrong.</p>
+    </div>}
     {open ? <ReplyForm postId={thread.id} replies={thread.replies} connection={connection} /> : <p className="notice">This {thread.type} is closed. Replies are unavailable.</p>}
   </>
 }
