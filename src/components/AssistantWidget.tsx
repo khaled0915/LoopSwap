@@ -73,7 +73,7 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
             <small>Composes posts and finds real matches — never invents them</small></div>
           <button type="button" className="secondary" aria-label="Close copilot" onClick={() => setOpen(false)}>✕</button>
         </header>
-        <div className="copilot-log">
+        <div className="copilot-log" onClick={event => { if ((event.target as HTMLElement).closest('a')) setOpen(false) }}>
           {messages.length === 0 && <div className="copilot-empty">
             <p>Ask me to find teammates, helpers or swaps — or to draft any post from your real profile.</p>
             <div className="chips">

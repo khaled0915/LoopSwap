@@ -136,7 +136,13 @@ async function buildDigest(db: PoolClient, workspace: Workspace, userId: string)
 
 // ---------- Gemini prose polish: the model only rewrites text — refs and drafts never pass through it ----------
 
-async function polishWithGemini(keys: import('./aiCompletion.js').AiKeys | string, message: string, reply: CopilotReply, digest: CopilotDigest): Promise<string | null> {
+export async function polishWithGemini(keys: import('./aiCompletion.js').AiKeys | string, message: string, reply: CopilotReply, digest: CopilotDigest): Promise<string | null> {
+  // Display names never leave the server: masked before the provider call, restored afterwards.
+  const names = [...new Set(digest.exchangePosts.map(post => post.name).filter(name => name.length > 0))]
+    .sort((a,b) => b.length - a.length)
+  const token = (index: number) => `[[S${index + 1}]]`
+  const masked = names.reduce((text,name,index) => text.split(name).join(token(index)), reply.body).slice(0,1500)
+  const used = names.map((_,index) => token(index)).filter(mark => masked.includes(mark))
   const prompt = `You are the LoopSwap AIUB copilot, a friendly campus assistant for university students.
 Rewrite the assistant reply below so it reads naturally and helpfully, in warm plain English.
 
@@ -144,18 +150,21 @@ STRICT RULES:
 - Keep every fact exactly as given. Do not add projects, people, links, numbers or claims.
 - Do not invent student names, opportunities or availability.
 - Keep the markdown bullet structure if present. Keep it short — under 120 words.
+- Keep placeholders such as [[S1]] exactly as written.
 - The student's real profile skills: ${digest.student.skills.join(', ') || 'not set'}.
 
 Student message: ${message.slice(0,300)}
 
 Draft reply to polish:
-${reply.body.slice(0,1500)}
+${masked}
 
 Return JSON: {"text": "the polished reply"}`
   const parsed = await completeJson(keys, prompt, 512) as { text?: unknown } | null
   if (!parsed || typeof parsed.text !== 'string') return null
   const polished = parsed.text.trim()
-  return polished.length >= 20 && polished.length <= 2000 ? polished : null
+  if (used.some(mark => !polished.includes(mark))) return null
+  const restored = names.reduce((text,name,index) => text.split(token(index)).join(name), polished)
+  return restored.length >= 20 && restored.length <= 2000 ? restored : null
 }
 
 // ---------- write path ----------
