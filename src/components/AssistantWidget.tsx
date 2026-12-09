@@ -1,6 +1,7 @@
 // LoopSwap AI Copilot — floating bubble + chat sheet, mounted once in Workspace for
 // both campus and guest-demo sessions. Renders messages with lightweight markdown
 // (bold + bullets), reference chips as deep links, and drafts as copyable cards.
+import { Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { AssistantMessage, AssistantSnapshot } from '../lib/assistantContract'
 
@@ -74,9 +75,11 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
     </button>
     {open && <div className="copilot-overlay" role="presentation" onClick={() => setOpen(false)}>
       <section className="copilot-sheet" role="dialog" aria-label="LoopSwap copilot" onClick={event => event.stopPropagation()}>
+        <span className="copilot-grip" aria-hidden="true" />
         <header className="copilot-head">
+          <span className="copilot-head-icon" aria-hidden="true">✦</span>
           <div><strong>LoopSwap Copilot</strong>
-            <small>Composes posts and finds real matches — never invents them</small></div>
+            <small>Answers only from real campus data — never invents matches</small></div>
           <button type="button" className="secondary" aria-label="Close copilot" onClick={() => setOpen(false)}>✕</button>
         </header>
         <div className="copilot-log" onClick={event => { if ((event.target as HTMLElement).closest('a')) setOpen(false) }}>
@@ -91,11 +94,16 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
           {connection.busy && <div className="copilot-row"><div className="copilot-bubble thinking">Thinking…</div></div>}
           <div ref={bottom} />
         </div>
+        {messages.length > 0 && !!(connection.snapshot?.suggestions.length) && <div className="copilot-suggest" aria-label="Suggestions">
+          {(connection.snapshot?.suggestions ?? []).map(suggestion =>
+            <button key={suggestion} type="button" className="secondary" disabled={connection.busy || remaining <= 0} onClick={() => void send(suggestion)}>{suggestion}</button>)}
+        </div>}
         <form className="copilot-input" onSubmit={event => { event.preventDefault(); void send(text) }}>
-          <input value={text} maxLength={600} placeholder={remaining > 0 ? 'Ask the copilot…' : 'Daily limit reached'}
+          <input value={text} maxLength={600} placeholder={remaining > 0 ? 'Ask anything…' : 'Daily limit reached'}
             disabled={!connection.writable || remaining <= 0} onChange={event => setText(event.target.value)} />
-          <button type="submit" disabled={!text.trim() || connection.busy || !connection.writable || remaining <= 0}>Send</button>
+          <button type="submit" aria-label="Send message" disabled={!text.trim() || connection.busy || !connection.writable || remaining <= 0}><Send size={16} aria-hidden="true" /></button>
         </form>
+        <p className="copilot-remaining">{remaining > 0 ? `${remaining} messages left today` : 'Daily message limit reached'}</p>
       </section>
     </div>}
   </>
