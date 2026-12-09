@@ -13,9 +13,9 @@ function SwapDetails({ intent }: { intent: Intent }) {
   return <>
     <div className="card-head"><AuthorLine name={intent.userName} program={intent.userProgram} faculty={intent.userFaculty} />
       <span className="tag">{swapKindLabel(intent.kind)}</span></div>
-    <div className="swap-split">
-      <p><span>Offers</span><strong>{(intent.offerSkills ?? [intent.offerSkill]).map(skillLabel).join(', ')}</strong></p>
-      <p><span>Needs</span><strong>{skillLabel(intent.needSkill)}</strong></p>
+    <div className="skill-chips">
+      {(intent.offerSkills ?? [intent.offerSkill]).map(skill => <span className="teach-chip" key={skill}>Teaches: {skillLabel(skill)}</span>)}
+      <span className="learn-chip">Wants: {skillLabel(intent.needSkill)}</span>
     </div>
     <p className="meta">{intent.campusSpot} · {intent.durationMins} min · {intent.slot}</p>
   </>
@@ -73,7 +73,7 @@ export function Explore({ demo, profile, draft, prefill, item }: {
     </>}
     {cards.map(({ intent, draft: proposed }) => <article className="surface opportunity-card" key={intent.id}>
       <SwapDetails intent={intent} />
-      <button className="secondary" onClick={() => prefill(proposed)}>Send swap request</button>
+      <button className="action" onClick={() => prefill(proposed)}>Send swap request</button>
     </article>)}
     {!cards.length && <section className="surface"><h2>{item ? 'This swap is no longer open' : filter === 'All' ? 'No open swaps' : 'No matches for this filter'}</h2>
       {!item && (filter === 'All' ? <a className="action" href={createLink('exchange')}>Post a swap request</a>

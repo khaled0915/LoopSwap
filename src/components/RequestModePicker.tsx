@@ -20,7 +20,7 @@ export function RequestModePicker({ mode, page, item, choose }: {
     : communityCreate
   return <div className={'request-modes ' + page} role="group" aria-label="Request mode">
     {services.map(({ id, label, detail, icon: Icon }) => <button key={id} type="button"
-      className={id === 'quick-help' ? 'quick-help-mode' : undefined}
+      className={id === 'quick-help' ? 'quick-help-mode' : id === 'projects' ? 'projects-mode' : 'exchange-mode'}
       aria-pressed={mode === id} aria-label={label} aria-describedby={'request-mode-' + id} onClick={() => choose(id)}>
       <Icon size={19} aria-hidden="true" />
       <strong>{label}</strong>

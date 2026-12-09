@@ -133,6 +133,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
       {(demo.guest || service !== 'quick-help') && <DemoFeedback demo={demo} />}
       {showHelpFeedback && <QuickHelpFeedback connection={help} />}
       {page !== 'home' && page !== 'engine' && page !== 'leaderboard' && <h1>{labels[page]}</h1>}
+      {page === 'explore' && <p className="page-helper">Find swaps, helpers, teammates and discussions on campus</p>}
       {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} page={page} item={item} choose={(mode,type) => {
         location.hash = page === 'create' ? createLink(mode,type) : exploreLink(mode)
       }} />}
