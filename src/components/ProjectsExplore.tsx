@@ -1,25 +1,48 @@
 import { useState } from 'react'
-import { Users } from 'lucide-react'
 import { projectCategories, type ProjectView } from '../lib/projectContract'
 import { exploreLink } from '../lib/navigation'
-import { AuthorLine } from './AuthorLine'
+import { initials } from '../lib/profileDetails'
 
-function seats(view: ProjectView) {
-  return view.openSeats <= 0 ? 'Team full' : `${view.openSeats} of ${view.maxTeamSize} seats open`
+function seatInfo(view: ProjectView) {
+  const filled = Math.max(0, Math.min(view.maxTeamSize, view.maxTeamSize - view.openSeats))
+  const full = view.openSeats <= 0 || view.status === 'team_full'
+  return { filled, full, pct: view.maxTeamSize > 0 ? Math.round((filled / view.maxTeamSize) * 100) : 0 }
 }
 
 export function ProjectCard({ view, activity }: { view: ProjectView; activity?: string }) {
-  return <article className="surface community-card">
-    <div className="card-head"><h2>{view.title}</h2><span className={'tag community-tag status-' + view.status}>
-      {view.status.replace('_',' ')}</span></div>
-    <AuthorLine name={view.ownerName} program={view.ownerProgram} faculty={view.ownerFaculty} />
-    <p className="meta">{view.category} · {view.duration} · {view.collaboration}</p>
-    <p>{view.description.length > 160 ? view.description.slice(0,159).trimEnd() + '…' : view.description}</p>
-    <p className="meta">Needs: {view.requiredSkills.join(', ')}</p>
-    <p className="meta"><Users size={13} aria-hidden="true" /> {seats(view)}
-      {view.fit?.matchedSkills.length ? ' · You match: ' + view.fit.matchedSkills.join(', ') : ''}</p>
-    {activity && <p className="meta">{activity}</p>}
-    <a className="secondary panel-link" href={exploreLink('projects',view.id)}>Open project</a>
+  const seats = seatInfo(view)
+  const matched = view.fit?.matchedSkills ?? []
+  return <article className={'surface project-card' + (seats.full ? ' project-full' : '')}>
+    <div className="project-top">
+      <span className="project-cat">{view.category}</span>
+      <span className="project-badges">
+        {seats.full && <span className="project-teamfull">Team full</span>}
+        {!seats.full && matched.length > 0 && <span className="project-match">Matches your skills</span>}
+        {view.status !== 'open' && view.status !== 'team_full' &&
+          <span className={'tag status-' + view.status}>{view.status.replace('_',' ')}</span>}
+      </span>
+    </div>
+    <h2 className="project-title">{view.title}</h2>
+    <p className="project-desc">{view.description}</p>
+    <p className="project-owner">
+      <span className="mini-avatar" aria-hidden="true">{initials(view.ownerName)}</span>
+      <span>{view.ownerName}{view.ownerProgram ? ' · ' + view.ownerProgram : ''}</span>
+    </p>
+    <div className="project-skills" aria-label="Required skills">
+      {view.requiredSkills.map(skill => <span key={skill}
+        className={matched.includes(skill) ? 'matched' : undefined}>{skill}</span>)}
+    </div>
+    {seats.full
+      ? <p className="project-seats-text project-full-note">This team is full</p>
+      : <div className="project-seats" aria-label={`${seats.filled} of ${view.maxTeamSize} seats filled`}>
+        <div className="project-seats-bar"><i style={{ width: seats.pct + '%' }} /></div>
+        <p className="project-seats-text">{seats.filled} of {view.maxTeamSize} seats filled — {view.openSeats} open</p>
+      </div>}
+    <p className="meta project-meta-line">{view.duration} · {view.collaboration}</p>
+    {activity && <p className="meta project-activity">{activity}</p>}
+    {seats.full
+      ? <a className="project-view" href={exploreLink('projects',view.id)}>View project</a>
+      : <a className="project-open" href={exploreLink('projects',view.id)}>Open project</a>}
   </article>
 }
 
