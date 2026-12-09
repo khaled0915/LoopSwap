@@ -21,7 +21,27 @@ export function Account({ demo, practice }: { demo: () => void; practice: () => 
     setPassword('')
     setCode('')
   }
-  return <>
+  return <div className="auth-screen">
+    {view === 'signin' && <section className="auth-hero" aria-label="Welcome to LoopSwap">
+      <div className="auth-glow one" aria-hidden="true" /><div className="auth-glow two" aria-hidden="true" />
+      <div className="auth-brand">
+        <span className="auth-brand-tile" aria-hidden="true">∞</span>
+        <span><strong>LoopSwap</strong><small>AIUB Campus</small></span>
+      </div>
+      <p className="auth-headline">Swap skills.<br />Get unstuck.<br />Build together.</p>
+      <div className="auth-ring" aria-hidden="true">
+        <svg viewBox="0 0 220 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M58 26 C 90 6, 130 6, 162 26" stroke="rgba(255,255,255,0.65)" strokeDasharray="4 3" strokeLinecap="round" strokeWidth="2" />
+          <path d="M157 20 L164 27 L155 29" stroke="rgba(255,255,255,0.85)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+          <path d="M164 82 C 130 102, 90 102, 56 82" stroke="rgba(255,255,255,0.65)" strokeDasharray="4 3" strokeLinecap="round" strokeWidth="2" />
+          <path d="M61 88 L54 81 L63 79" stroke="rgba(255,255,255,0.85)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+        </svg>
+        <span className="auth-avatar left"><b>N</b><i>Python</i></span>
+        <span className="auth-avatar center"><b>R</b><i>Figma</i></span>
+        <span className="auth-avatar right"><b>T</b><i>SQL</i></span>
+      </div>
+    </section>}
+    <div className="auth-sheet">
     <h1>{titles[view]}</h1>
     {!accountClient ? <p className="notice">Accounts are unavailable. You can still try the demo.</p> : <form
       onSubmit={async e => {
@@ -86,9 +106,11 @@ export function Account({ demo, practice }: { demo: () => void; practice: () => 
         }}>Resend code</button>}
       </div>
     </form>}
-    <button className="secondary full" onClick={demo}>Try Demo</button>
+    {view === 'signin' && <p className="auth-divider" aria-hidden="true"><span>or</span></p>}
+    <button className="auth-demo full" onClick={demo}><span aria-hidden="true">✦</span> Try Demo</button>
     <button className="secondary full account-back" onClick={practice}>Practice sign-up</button>
-  </>
+    </div>
+  </div>
 }
 
 export function Recovery({ active, done }: { active: boolean; done: () => void }) {

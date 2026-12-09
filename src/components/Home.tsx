@@ -5,9 +5,18 @@ import type { ActivityLink, activityCounts } from '../lib/studentActivity'
 import type { recommendedSwaps } from '../lib/swapOpportunities'
 import { skillLabel } from '../lib/skillExchange'
 
+function attentionTone(href: string) {
+  if (href.includes('quick-help')) return 'coral'
+  if (href.includes('projects')) return 'teal'
+  if (href.includes('community')) return 'pink'
+  return 'indigo'
+}
+
 export function ActivityLinks({ items }: { items: ActivityLink[] }) {
   return <ul className="dashboard-list">{items.map(item => <li key={item.href}>
-    <a href={item.href}><span><strong>{item.label}</strong><small>{item.detail}</small></span><ArrowRight size={16} aria-hidden="true" /></a>
+    <a href={item.href}><span className={`attention-icon ${attentionTone(item.href)}`} aria-hidden="true">
+      {attentionTone(item.href) === 'coral' ? '⚡' : attentionTone(item.href) === 'teal' ? '◈' : attentionTone(item.href) === 'pink' ? '❝' : '∞'}
+    </span><span><strong>{item.label}</strong><small>{item.detail}</small></span><ArrowRight size={16} aria-hidden="true" /></a>
   </li>)}</ul>
 }
 

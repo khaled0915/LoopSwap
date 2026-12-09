@@ -127,6 +127,61 @@ button:disabled { opacity: .5; cursor: default; }
 
 
 
+
+/* Leaderboard podium + welcome + notifications (Stitch 2026) */
+.podium { list-style: none; padding: 0; display: grid; gap: 10px; margin-bottom: 14px; }
+.podium li, .rank-list li { display: flex; align-items: center; gap: 11px; padding: 13px 14px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 8px 24px rgba(31,27,75,.06); }
+.podium li:first-child { background: linear-gradient(135deg, #fff8e6, #fff); outline: 1.5px solid #f0d98c; }
+.rank-no { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 800; font-size: 13px; flex: none; }
+.podium li:nth-child(1) .rank-no { background: linear-gradient(135deg, #f6c945, #e8a91c); color: #fff; box-shadow: 0 3px 8px rgba(232,169,28,.4); }
+.podium li:nth-child(2) .rank-no { background: linear-gradient(135deg, #c8cee0, #98a2bd); color: #fff; }
+.podium li:nth-child(3) .rank-no { background: linear-gradient(135deg, #e0a172, #c07a45); color: #fff; }
+.podium li > span:nth-child(3), .rank-list li > span:nth-child(3) { flex: 1; min-width: 0; display: grid; }
+.podium li > b, .rank-list li > b { color: var(--primary); font-size: 17px; }
+.rank-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.rank-list small { display: block; }
+
+/* Welcome & sign-in (Stitch v2 2026) */
+.auth-screen { margin: -16px -16px 0; }
+.auth-hero { position: relative; overflow: hidden; background: linear-gradient(135deg, #4b37f0 0%, #5b4bff 45%, #8b84ff 100%); color: #fff; padding: 30px 22px 34px; }
+.auth-glow { position: absolute; border-radius: 50%; filter: blur(38px); pointer-events: none; }
+.auth-glow.one { width: 220px; height: 220px; top: -60px; right: -60px; background: rgba(154,148,255,.5); }
+.auth-glow.two { width: 170px; height: 170px; bottom: 6px; left: -50px; background: rgba(255,148,121,.28); }
+.auth-brand { position: relative; display: flex; align-items: center; gap: 11px; margin-bottom: 24px; }
+.auth-brand-tile { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25); backdrop-filter: blur(8px); font-size: 24px; font-weight: 800; box-shadow: 0 8px 20px rgba(20,10,60,.25); }
+.auth-brand strong { display: block; font-family: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif; font-size: 17px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+.auth-brand small { display: block; font-size: 10.5px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.8); }
+.auth-headline { position: relative; font-family: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif; font-size: 29px; font-weight: 800; line-height: 1.16; letter-spacing: -.02em; margin: 0 0 18px; }
+.auth-ring { position: relative; display: flex; justify-content: center; align-items: center; height: 108px; margin: 2px 0 4px; }
+.auth-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: 220px; margin: 0 auto; }
+.auth-avatar { position: relative; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.2); border: 2px solid rgba(255,255,255,.55); box-shadow: 0 8px 20px rgba(20,10,60,.3); animation: authFloat 4s ease-in-out infinite; }
+.auth-avatar b { font-size: 22px; font-weight: 800; color: #fff; }
+.auth-avatar i { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: #7df5f4; color: #005c5b; box-shadow: 0 2px 6px rgba(0,0,0,.18); white-space: nowrap; }
+.auth-avatar.left { width: 62px; height: 62px; margin-right: -10px; z-index: 1; }
+.auth-avatar.center { width: 72px; height: 72px; margin-top: -18px; z-index: 2; animation-delay: .6s; background: rgba(255,255,255,.3); }
+.auth-avatar.center b { font-size: 26px; }
+.auth-avatar.right { width: 62px; height: 62px; margin-left: -10px; z-index: 1; animation-delay: 1.2s; }
+.auth-avatar.right i { background: #ffd9c9; color: #8a3a1a; }
+@keyframes authFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .auth-avatar { animation: none; } }
+
+.auth-sheet { position: relative; background: var(--surface, #fff); border-radius: 26px 26px 0 0; margin-top: -22px; padding: 24px 20px 20px; box-shadow: 0 -10px 30px rgba(31,27,75,.12); z-index: 2; }
+.auth-screen:not(:has(.auth-hero)) .auth-sheet { margin-top: 0; border-radius: 0; box-shadow: none; }
+.auth-sheet h1 { margin-top: 2px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.auth-demo { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 999px; border: 2px solid var(--primary); background: var(--surface); color: var(--primary); font-size: 15px; font-weight: 750; cursor: pointer; }
+.auth-demo span { color: var(--primary); }
+.auth-demo:active { transform: translateY(1px); }
+
+.attention-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; font-size: 15px; flex: none; font-weight: 700; }
+.attention-icon.indigo { background: var(--primary-soft); color: var(--primary); }
+.attention-icon.coral { background: var(--coral-soft); color: var(--coral-ink); }
+.attention-icon.teal { background: var(--teal-soft); color: var(--teal-ink); }
+.attention-icon.pink { background: var(--pink-soft); color: var(--pink-ink); }
+.dashboard-list li a { display: flex; align-items: center; gap: 11px; }
+.dashboard-list li a > span:nth-child(2) { flex: 1; min-width: 0; }
+
 /* Community thread (Stitch 2026) */
 .thread-question { border-left: 4px solid var(--pink, #e1438a); }
 .thread-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
