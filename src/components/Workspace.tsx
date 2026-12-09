@@ -203,7 +203,8 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
             ? [{ helperName: request.claim.helperName, claimId: request.claim.id }] : []) : undefined} />}
       {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} studentVerified={studentVerified}
         counts={counts} helpReady={help.ready} availability={help.snapshot?.availability ?? []} save={saveProfile}
-        writable={demo.writable} actions={profileActions} />}
+        writable={demo.writable} actions={profileActions}
+        projectsJoined={(projects.snapshot?.projects ?? []).filter(view => view.member).length} />}
       {page === 'engine' && (demo.ready ? <Engine demo={demo} userId={profile.id} /> : !demo.readError && <LoadingScreen label="Matching inspector" />)}
     </main>
   </AppFrame>

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { CalendarClock, Pencil } from 'lucide-react'
 import { formatDhaka } from '../lib/dhakaTime'
 import { exploreLink } from '../lib/navigation'
 import { emptyProfileDetails, initials, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
@@ -13,31 +14,64 @@ const listFields = [
 ] as const
 const preferences = { either: 'Online or on campus', campus: 'On campus', online: 'Online' } as const
 
-export function StudentProfile({ profile, guest, showcase, studentVerified, counts, helpReady, availability, save, writable, actions }: {
+export function StudentProfile({ profile, guest, showcase, studentVerified, counts, helpReady, availability, save, writable, actions, projectsJoined = 0 }: {
   profile: Student; guest: boolean; showcase: boolean; studentVerified: boolean; counts: ReturnType<typeof activityCounts>;
   helpReady: boolean; availability: QuickHelpAvailability[]; save?: (change: ProfileUpdate) => Promise<boolean>; writable: boolean;
-  actions: ReactNode
+  actions: ReactNode; projectsJoined?: number
 }) {
   const [editing,setEditing] = useState(false)
   const details = profile.details ?? emptyProfileDetails
   return <>
     <section className="surface profile-card">
-      <div className="profile-heading"><span className="avatar large" aria-hidden="true">{initials(profile.name)}</span><div>
-        <h2>{profile.name}</h2>
-        <p className="meta">{guest ? 'Demo persona' : showcase ? 'Showcase sandbox' : 'Campus Skill Exchange'}</p>
-      </div></div>
-      {!guest && <p className="meta">{showcase ? 'Showcase demo account'
-        : studentVerified ? 'AIUB student email verified' : 'AIUB student email unverified'}</p>}
       {editing && save ? <ProfileForm profile={profile} save={save} writable={writable} fixedName={showcase} close={() => setEditing(false)} /> : <>
-        <dl className="profile-details">
-          {details.studentId && <><dt>Student ID</dt><dd>{details.studentId}</dd></>}
-          <dt>Academic program</dt><dd>{details.program || 'Not added'}</dd>
-          <dt>Faculty</dt><dd>{details.faculty || 'Not added'}</dd>
-          <dt>Availability preference</dt><dd>{details.availability || 'Not added'}</dd>
-          <dt>Meeting preference</dt><dd>{preferences[details.meetingPreference]}</dd>
-          {listFields.map(([key,label]) => <div key={key}><dt>{label}</dt><dd>{details[key].join(', ') || 'Not added'}</dd></div>)}
-        </dl>
-        {save && <button className="secondary" onClick={() => setEditing(true)}>Edit profile</button>}
+        <div className="profile-hero">
+          <span className="avatar large" aria-hidden="true">{initials(profile.name)}</span>
+          <div className="profile-hero-text">
+            <h2>{profile.name}</h2>
+            <p className="profile-program">{details.program || 'Program not added'}{details.faculty ? ' · ' + details.faculty : ''}</p>
+            <p className="meta">{guest ? 'Demo persona' : showcase ? 'Showcase sandbox' : 'Campus Skill Exchange'}</p>
+          </div>
+          {save && <button className="profile-edit" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true" />Edit profile</button>}
+        </div>
+        {!guest && <p className="meta">{showcase ? 'Showcase demo account'
+          : studentVerified ? 'AIUB student email verified' : 'AIUB student email unverified'}</p>}
+        <div className="profile-stats" aria-label="Learning record summary">
+          <span><strong>{counts.swaps}</strong>swaps completed</span>
+          <span><strong>{helpReady ? counts.provided : '—'}</strong>students helped</span>
+          <span><strong>{projectsJoined}</strong>projects joined</span>
+        </div>
+        <div className="profile-skills">
+          <h3>Skills you teach</h3>
+          <div className="profile-chip-row teach">
+            {details.teachSkills.map(skill => <span key={skill}>{skill}</span>)}
+            {save && <button className="profile-chip-add" onClick={() => setEditing(true)}>Add</button>}
+          </div>
+          {!details.teachSkills.length && <p className="meta">Not added yet</p>}
+          <p className="profile-skill-note">These power your swap matches and helper ranking</p>
+          <h3>Skills you want to learn</h3>
+          <div className="profile-chip-row learn">
+            {details.learnSkills.map(skill => <span key={skill}>{skill}</span>)}
+            {save && <button className="profile-chip-add" onClick={() => setEditing(true)}>Add</button>}
+          </div>
+          {!details.learnSkills.length && <p className="meta">Not added yet</p>}
+        </div>
+        <div className="profile-availability">
+          <CalendarClock size={17} aria-hidden="true" />
+          <span>{details.availability || 'Availability not added'}</span>
+          {save && <button className="profile-inline-edit" aria-label="Edit availability" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true" /></button>}
+        </div>
+        <p className="profile-skill-note">Helpers and teammates see this before inviting you</p>
+        <details className="profile-more">
+          <summary>More profile details</summary>
+          <dl className="profile-details">
+            {details.studentId && <><dt>Student ID</dt><dd>{details.studentId}</dd></>}
+            <dt>Academic program</dt><dd>{details.program || 'Not added'}</dd>
+            <dt>Faculty</dt><dd>{details.faculty || 'Not added'}</dd>
+            <dt>Meeting preference</dt><dd>{preferences[details.meetingPreference]}</dd>
+            <dt>My courses</dt><dd>{details.courses.join(', ') || 'Not added'}</dd>
+            <dt>Subjects I can help with</dt><dd>{details.helpTopics.join(', ') || 'Not added'}</dd>
+          </dl>
+        </details>
       </>}
     </section>
     <section className="surface"><h2>Helper availability</h2>
