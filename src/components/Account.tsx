@@ -4,7 +4,7 @@ import { accountClient } from '../lib/supabase'
 
 type View = 'signin' | 'signup' | 'forgot' | 'confirm'
 
-export function Account({ demo, practice }: { demo: () => void; practice: () => void }) {
+export function Account({ demo }: { demo: () => void; practice: () => void }) {
   const [view, setView] = useState<View>('signin')
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
@@ -36,9 +36,9 @@ export function Account({ demo, practice }: { demo: () => void; practice: () => 
           <path d="M164 82 C 130 102, 90 102, 56 82" stroke="rgba(255,255,255,0.65)" strokeDasharray="4 3" strokeLinecap="round" strokeWidth="2" />
           <path d="M61 88 L54 81 L63 79" stroke="rgba(255,255,255,0.85)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
         </svg>
-        <span className="auth-avatar left"><b>N</b><i>Python</i></span>
-        <span className="auth-avatar center"><b>R</b><i>Figma</i></span>
-        <span className="auth-avatar right"><b>T</b><i>SQL</i></span>
+        <span className="auth-avatar left"><b>N</b><img src="/avatar-python.jpg" alt="" loading="lazy" /><i>Python</i></span>
+        <span className="auth-avatar center"><b>R</b><img src="/avatar-figma.jpg" alt="" loading="lazy" /><i>Figma</i></span>
+        <span className="auth-avatar right"><b>T</b><img src="/avatar-sql.jpg" alt="" loading="lazy" /><i>SQL</i></span>
       </div>
     </section>}
     <div className="auth-sheet">
@@ -81,8 +81,8 @@ export function Account({ demo, practice }: { demo: () => void; practice: () => 
       {view === 'signup' && <label>Display name<input value={name} minLength={2} maxLength={40} required
         autoComplete="nickname" onChange={e=>setName(e.target.value)} /></label>}
       <label>{view === 'signup' ? 'AIUB student email' : 'Email'}<input type="email"
-        placeholder={view === 'signup' ? '25-12345-1@student.aiub.edu' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
-      {(view === 'signin' || view === 'signup') && <label>Password<input type="password" value={password} required minLength={view === 'signup' ? 8 : undefined}
+        placeholder={view === 'signup' ? '22-49122-3@student.aiub.edu' : view === 'signin' ? 'khaled@loopswap.example' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
+      {(view === 'signin' || view === 'signup') && <label>Password<input type="password" placeholder={view === 'signin' ? 'khaled1234' : undefined} value={password} required minLength={view === 'signup' ? 8 : undefined}
         autoComplete={view === 'signup' ? 'new-password' : 'current-password'} onChange={e=>setPassword(e.target.value)} /></label>}
       {view === 'confirm' && <label>Sign-up code<input inputMode="numeric" autoComplete="one-time-code" required
         pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={e=>setCode(e.target.value)} /></label>}
@@ -91,9 +91,6 @@ export function Account({ demo, practice }: { demo: () => void; practice: () => 
       <button className="action" disabled={busy}>{busy ? 'Working…' : view === 'forgot' ? 'Send reset link' : titles[view]}</button>
       <div className="chips">
         {view !== 'signin' && <button type="button" onClick={()=>show('signin')}>Back to sign in</button>}
-        {view === 'signin' && <button type="button" onClick={()=>show('signup')}>Create an account</button>}
-        {view === 'signin' && <button type="button" onClick={()=>show('forgot')}>Forgot password?</button>}
-        {view === 'signin' && <button type="button" onClick={()=>show('confirm')}>Confirm an email</button>}
         {view === 'confirm' && <button type="button" disabled={busy || !email.trim()} onClick={async () => {
           if (!accountClient || busy) return
           setBusy(true); setIssue(''); setNotice('')
@@ -108,7 +105,6 @@ export function Account({ demo, practice }: { demo: () => void; practice: () => 
     </form>}
     {view === 'signin' && <p className="auth-divider" aria-hidden="true"><span>or</span></p>}
     <button className="auth-demo full" onClick={demo}><span aria-hidden="true">✦</span> Try Demo</button>
-    <button className="secondary full account-back" onClick={practice}>Practice sign-up</button>
     </div>
   </div>
 }

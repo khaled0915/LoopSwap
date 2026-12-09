@@ -43,7 +43,7 @@ async function setup() {
   const credentials = await saved(showcaseEnv)
   for (const name of names) {
     const field = name.toUpperCase() + '_PASSWORD'
-    credentials[field] ||= randomBytes(18).toString('base64url')
+    credentials[field] = name + '1234'
   }
   await writeFile(showcaseEnv, names.map(name => {
     const prefix = name.toUpperCase()
@@ -67,10 +67,14 @@ async function setup() {
       const email = name + '@loopswap.example'
       const password = credentials[name.toUpperCase() + '_PASSWORD']
       const { rows: [existing] } = await db.query('select id,email_confirmed_at from auth.users where lower(email)=$1',[email])
+      if (existing && existing.email_confirmed_at && admin) {
+        const updated = await admin.auth.admin.updateUserById(existing.id,{ password })
+        if (updated.error) throw new Error('Could not update the local showcase password for ' + name + '.')
+      }
       if (!existing || !existing.email_confirmed_at) {
         if (!admin) throw new Error('Local Supabase status must include its admin key to provision showcase accounts.')
         const provisioned = existing
-          ? await admin.auth.admin.updateUserById(existing.id,{ email_confirm: true })
+          ? await admin.auth.admin.updateUserById(existing.id,{ email_confirm: true, password })
           : await admin.auth.admin.createUser({ email,password,email_confirm: true,app_metadata:{ loopswap_showcase:true } })
         if (provisioned.error) throw new Error('Could not provision the local showcase account for ' + name + '.')
       }

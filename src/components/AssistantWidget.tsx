@@ -1,4 +1,4 @@
-// LoopSwap AI Copilot — floating bubble + chat sheet, mounted once in Workspace for
+// LoopSwap AI Jarvis — floating bubble + chat sheet, mounted once in Workspace for
 // both campus and guest-demo sessions. Renders messages with lightweight markdown
 // (bold + bullets), reference chips as deep links, and drafts as copyable cards.
 import { Send } from 'lucide-react'
@@ -71,14 +71,14 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
 
   return <>
     <button type="button" className="copilot-fab" aria-label="Open the LoopSwap copilot" onClick={() => setOpen(true)}>
-      <span aria-hidden>✦</span> Copilot
+      <span aria-hidden>✦</span> Jarvis
     </button>
     {open && <div className="copilot-overlay" role="presentation" onClick={() => setOpen(false)}>
       <section className="copilot-sheet" role="dialog" aria-label="LoopSwap copilot" onClick={event => event.stopPropagation()}>
         <span className="copilot-grip" aria-hidden="true" />
         <header className="copilot-head">
           <span className="copilot-head-icon" aria-hidden="true">✦</span>
-          <div><strong>LoopSwap Copilot</strong>
+          <div><strong>LoopSwap Jarvis</strong>
             <small>Answers only from real campus data — never invents matches</small></div>
           <button type="button" className="secondary" aria-label="Close copilot" onClick={() => setOpen(false)}>✕</button>
         </header>

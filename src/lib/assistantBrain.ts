@@ -1,4 +1,4 @@
-// LoopSwap AI Copilot — deterministic brain, shared by the server, tests and the guest demo.
+// LoopSwap AI Jarvis — deterministic brain, shared by the server, tests and the guest demo.
 // Reasons over a digest of REAL platform data; never invents opportunities.
 // Gemini (server-only) can polish the prose, but the facts, links and drafts come from here.
 

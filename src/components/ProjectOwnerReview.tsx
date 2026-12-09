@@ -54,7 +54,7 @@ export function ProjectOwnerReview({ view, connection }: { view: ProjectView; co
   return <section aria-label="Applications">
     {!!view.applications.length && view.applications.some(item => item.compatibility) && <div className="copilot-rank-strip">
       <span className="copilot-rank-icon" aria-hidden="true">✦</span>
-      <p><strong>Copilot compatibility.</strong> Scores compare each applicant’s skills with what your project needs.
+      <p><strong>Jarvis compatibility.</strong> Scores compare each applicant’s skills with what your project needs.
         They’re advisory — you decide.</p>
     </div>}
     <h2>Applications ({pending.length} waiting)</h2>

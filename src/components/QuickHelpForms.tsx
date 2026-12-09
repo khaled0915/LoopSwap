@@ -93,7 +93,7 @@ export function QuickHelpPost({ connection, draft, update, submit, discard }: {
     <h2 className="form-heading">Request Quick Help</h2>
     <p className="intro">Ask for help with one problem. Share the details with the helper you accept.</p>
     <form onSubmit={requestHelp}>
-      <label>Request title<input name="title" required maxLength={80} placeholder="My click handler isn’t firing"
+      <label>Request title<input name="title" required maxLength={80} placeholder="i need help in my dlc lab project"
         value={draft.title} onChange={e => update({ ...draft, title: e.target.value })} /></label>
       <label>What did you try?<textarea name="description" required rows={3} maxLength={1500}
         value={draft.description} onChange={e => update({ ...draft, description: e.target.value })} /></label>

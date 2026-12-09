@@ -141,8 +141,8 @@ export function CommunityThread({ thread, connection, fillHelp }: {
     {thread.replies.map(reply => <ReplyCard key={reply.id} reply={reply} thread={thread} connection={connection} />)}
     {!thread.replies.length && <p className="meta">No replies yet.</p>}
     {connection.snapshot?.workspace === 'guest' && thread.replies.length > 0 && <div className="copilot-summary">
-      <p><span className="copilot-summary-icon" aria-hidden="true">✦</span><strong>Copilot summary (demo preview):</strong> start with the simplest approach, then practice with the course materials — based on {thread.replies.length} {thread.replies.length === 1 ? 'reply' : 'replies'}</p>
-      <p className="meta">Demo preview only — Copilot thread summaries are not built yet. AI summaries can be wrong.</p>
+      <p><span className="copilot-summary-icon" aria-hidden="true">✦</span><strong>Jarvis summary (demo preview):</strong> start with the simplest approach, then practice with the course materials — based on {thread.replies.length} {thread.replies.length === 1 ? 'reply' : 'replies'}</p>
+      <p className="meta">Demo preview only — Jarvis thread summaries are not built yet. AI summaries can be wrong.</p>
     </div>}
     {open ? <ReplyForm postId={thread.id} replies={thread.replies} connection={connection} /> : <p className="notice">This {thread.type} is closed. Replies are unavailable.</p>}
   </>

@@ -4,8 +4,8 @@ export function CreateGuide() {
   return <>
     <button type="button" className="copilot-hint" onClick={() => window.dispatchEvent(new CustomEvent('loopswap:open-copilot'))}>
       <Sparkles size={18} aria-hidden="true" />
-      <span><b>Not sure how to write it?</b><small>The Copilot can draft any of these for you</small></span>
-      <span className="copilot-hint-action">Ask the Copilot</span>
+      <span><b>Not sure how to write it?</b><small>Jarvis can draft any of these for you</small></span>
+      <span className="copilot-hint-action">Ask Jarvis</span>
     </button>
     <section className="surface">
       <h2>What happens next</h2>

@@ -42,7 +42,7 @@ export function InviteHelpers({ request, connection }: { request: QuickHelpReque
       <h3>{invitations.length ? 'Other suggested helpers' : 'Suggested helpers'}</h3>
       {!!recommendations.length && <div className="copilot-rank-strip">
         <span className="copilot-rank-icon" aria-hidden="true">✦</span>
-        <p><strong>Ranked by the Copilot.</strong> Helpers are ranked by topic match, course and availability fit.
+        <p><strong>Ranked by Jarvis.</strong> Helpers are ranked by topic match, course and availability fit.
           You choose who to invite — nothing is sent automatically.</p>
       </div>}
       <HelperRecommendations recommendations={recommendations} selection={{ picked, toggle }} />
