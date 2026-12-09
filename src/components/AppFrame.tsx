@@ -27,7 +27,7 @@ export function AppFrame({ children, identity, connection, page, attention = 0 }
   return <div className="app max-w-[414px] mx-auto min-h-[100dvh] overflow-x-hidden">
     <header><div className="brand">
       <span className="mark"><Repeat2 size={21} aria-hidden="true" /></span>
-      <div className="brand-label">LoopSwap AIUB<div className="connection-status">
+      <div className="brand-label"><span className="brand-name">LoopSwap <span className="aiub-tag">AIUB</span></span><div className="connection-status">
         {dbStatus && <span className="db-badge" data-source={dbStatus} role="status">{dbStatus}</span>}
         {!online && <span className="db-badge" data-source="Disconnected" role="status">Offline</span>}
       </div></div>

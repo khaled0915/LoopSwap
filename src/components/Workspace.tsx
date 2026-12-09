@@ -136,7 +136,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
       {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} page={page} item={item} choose={(mode,type) => {
         location.hash = page === 'create' ? createLink(mode,type) : exploreLink(mode)
       }} />}
-      {page === 'home' && <Home name={profile.name} counts={counts} activities={ongoing} help={help}
+      {page === 'home' && <Home name={profile.name} counts={counts} activities={ongoing} attention={attention} help={help}
         swaps={suggestions}
         exchangeReady={demo.ready} exchangeError={demo.readError} />}
       {page === 'attention' && <>

@@ -1,4 +1,4 @@
-import { ArrowRight, HandHelping, Orbit, Repeat2, Trophy } from 'lucide-react'
+import { ArrowRight, ChevronRight, MessagesSquare, Repeat2, Trophy, Users, Zap } from 'lucide-react'
 import { activityLink, createLink, exploreLink } from '../lib/navigation'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import type { ActivityLink, activityCounts } from '../lib/studentActivity'
@@ -11,58 +11,66 @@ export function ActivityLinks({ items }: { items: ActivityLink[] }) {
   </li>)}</ul>
 }
 
-export function Home({ name, counts, activities, swaps, help, exchangeReady, exchangeError }: {
-  name: string; counts: ReturnType<typeof activityCounts>; activities: ActivityLink[];
+export function Home({ name, counts, activities, attention, swaps, help, exchangeReady, exchangeError }: {
+  name: string; counts: ReturnType<typeof activityCounts>; activities: ActivityLink[]; attention: ActivityLink[]
   swaps: ReturnType<typeof recommendedSwaps>; help: QuickHelpConnection; exchangeReady: boolean; exchangeError: string
 }) {
   const hour = Number(new Intl.DateTimeFormat('en-GB',{ timeZone: 'Asia/Dhaka', hour: 'numeric', hourCycle: 'h23' }).format())
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const helpMatches = (help.snapshot?.discovery ?? help.snapshot?.requests ?? []).filter(request => request.canClaim).slice(0,3)
+  const ready = help.ready && exchangeReady
   return <>
-    <div className="home-greeting"><h1>{greeting}, {name}</h1><p>What would you like to learn today?</p></div>
-    <div className="service-cards">
-      <section className="service-card exchange-card"><span className="service-icon"><Repeat2 size={20} /></span>
-        <h2>Skill Exchange</h2><p>Teach a skill and learn another through a swap or a Swap Ring.</p>
-        <div className="service-actions"><a className="action" href={exploreLink('exchange')}>Explore Exchanges</a>
-          <a className="secondary" href={createLink('exchange')}>Create Swap</a></div>
-      </section>
-      <section className="service-card quick-help-card"><span className="service-icon"><HandHelping size={20} /></span>
-        <h2>Quick Help</h2><p>Get help with one problem, without a skill in return.</p>
-        <div className="service-actions"><a className="action" href={exploreLink('quick-help')}>Find Help</a>
-          <a className="secondary" href={createLink('quick-help')}>Request Help</a></div>
-      </section>
-    </div>
-    <a className="leader-strip" href="#leaderboard"><span><strong>Leaderboard</strong><small>See contributors in your workspace</small></span><Trophy size={18} /></a>
-    <section aria-labelledby="dashboard-summary" className="home-section"><h2 id="dashboard-summary">Your activity</h2>
-      <div className="dashboard-stats">
-        <a href={activityLink('exchange','rings')}><strong>{exchangeReady ? counts.active : '—'}</strong><span>Active Swap Rings</span></a>
-        <a href={activityLink('quick-help','requests')}><strong>{help.ready ? counts.open : '—'}</strong><span>Open Quick Help requests</span></a>
-        <a href={activityLink('exchange','history')}><strong>{help.ready && exchangeReady ? counts.completed : '—'}</strong><span>Completed activities</span></a>
+    <section className="home-hero" aria-label="Welcome">
+      <h1><span className="hero-hello">{greeting}, {name}</span>What do you want to do today?</h1>
+      <div className="hero-stats">
+        <a href={activityLink('exchange','rings')}><strong>{exchangeReady ? counts.active : '—'}</strong> Active Swap Rings</a>
+        <a href={activityLink('quick-help','requests')}><strong>{help.ready ? counts.open : '—'}</strong> Open help {counts.open === 1 ? 'request' : 'requests'}</a>
+        <a href={activityLink('exchange','history')}><strong>{ready ? counts.completed : '—'}</strong> Completed</a>
       </div>
-      {(!help.ready || !exchangeReady) && <p className="meta" role="status">{help.readError || exchangeError ? 'Some totals are unavailable.' : 'Loading activity totals…'}</p>}
+      {!ready && <p className="hero-loading" role="status">{help.readError || exchangeError ? 'Some totals are unavailable.' : 'Loading activity totals…'}</p>}
     </section>
-    <section className="home-section" aria-labelledby="continue-heading"><h2 id="continue-heading">Continue your activities</h2>
-      {activities.length ? <ActivityLinks items={activities.slice(0,5)} /> : <p className="home-empty">
-        {help.ready && exchangeReady ? 'Your ongoing swaps and help requests will appear here.' : 'Activity appears when the services connect.'}</p>}
+    {attention.length > 0 && <section className="attention-card" aria-labelledby="home-attention">
+      <div className="attention-head"><h2 id="home-attention">Needs your attention <span className="attention-count">{attention.length}</span></h2>
+        <a className="attention-all" href="#attention">See all</a></div>
+      {attention.slice(0,2).map(item => <a className="attention-row" key={item.href} href={item.href}>
+        <span className="attention-text"><strong>{item.label}</strong><small>{item.detail}</small></span><ChevronRight size={17} aria-hidden="true" /></a>)}
+    </section>}
+    <section className="home-section" aria-labelledby="start-here"><h2 id="start-here">Start here</h2>
+      <p className="home-helper">Four ways to learn and help on campus</p>
+      <div className="service-cards">
+        <a className="service-card exchange-card" href={exploreLink('exchange')}><span className="service-icon"><Repeat2 size={20} /></span>
+          <h3>Skill Exchange</h3><p>Teach one skill, learn another</p></a>
+        <a className="service-card quick-help-card" href={exploreLink('quick-help')}><span className="service-icon"><Zap size={20} /></span>
+          <h3>Quick Help</h3><p>Get unstuck on one problem</p></a>
+        <a className="service-card projects-card" href={exploreLink('projects')}><span className="service-icon"><Users size={20} /></span>
+          <h3>Projects</h3><p>Find teammates for your idea</p></a>
+        <a className="service-card community-home-card" href={exploreLink('community')}><span className="service-icon"><MessagesSquare size={20} /></span>
+          <h3>Community Board</h3><p>Ask and discuss with campus</p></a>
+      </div>
     </section>
-    <section className="home-section" aria-labelledby="recommended-heading"><h2 id="recommended-heading">Recommended opportunities</h2>
-      <ul className="dashboard-list">
+    <section className="home-section" aria-labelledby="recommended-heading"><h2 id="recommended-heading">Recommended for you</h2>
+      <p className="home-helper">Based on the skills in your profile</p>
+      <ul className="dashboard-list surface-list">
         {swaps.map(swap => <li key={swap.id}><a href={exploreLink('exchange',swap.id)}><span><strong>{swap.name} offers {swap.skill}</strong>
           <small>{swap.size === 2 ? 'Potential direct swap' : `Potential ${swap.size}-way Swap Ring`}</small></span><ArrowRight size={16} /></a></li>)}
         {helpMatches.map(request => <li key={request.id}><a href={exploreLink('quick-help',request.id)}><span><strong>{request.title}</strong>
           <small>Quick Help · {skillLabel(request.topic)}</small></span><ArrowRight size={16} /></a></li>)}
       </ul>
-      {!swaps.length && !helpMatches.length && <p className="home-empty">{help.ready && exchangeReady
+      {!swaps.length && !helpMatches.length && <p className="home-empty">{ready
         ? 'Add skills in Profile or share your availability to find matching opportunities.'
         : 'Recommendations appear when the services connect.'}</p>}
     </section>
-    <section className="home-section"><h2>Quick actions</h2><div className="quick-links">
-      <a className="secondary" href={createLink('exchange')}><Orbit size={16} /> Rings</a>
+    <section className="home-section" aria-labelledby="continue-heading"><h2 id="continue-heading">Your activity</h2>
+      {activities.length ? <ActivityLinks items={activities.slice(0,5)} /> : <p className="home-empty">
+        {ready ? 'Your ongoing swaps and help requests will appear here.' : 'Activity appears when the services connect.'}</p>}
+    </section>
+    <a className="leader-strip" href="#leaderboard"><span className="leader-icon"><Trophy size={18} /></span>
+      <span><strong>Top contributors this week</strong><small>See who helps most on campus</small></span><ChevronRight size={17} aria-hidden="true" /></a>
+    <section className="home-section home-quick"><h2>Quick actions</h2><div className="quick-links">
+      <a className="secondary" href={createLink('exchange')}>Rings</a>
       <a className="secondary" href={createLink('exchange')}>Create Swap</a>
       <a className="secondary" href={createLink('quick-help')}>Request Quick Help</a>
-      <a className="secondary" href={activityLink('exchange','rings')}>View active rings</a>
-      <a className="secondary" href="#activity">My Activity</a>
-      <a className="secondary" href="#leaderboard">Leaderboard</a>
+      <a className="secondary" href={createLink('projects')}>Post a Project</a>
     </div></section>
   </>
 }
