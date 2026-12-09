@@ -111,9 +111,8 @@ button:disabled { opacity: .5; cursor: default; }
 .chips a { display: inline-flex; align-items: center; }
 .chips a[aria-current] { background: var(--primary-soft); border-color: #c3addd; color: var(--primary); }
 .inline-action, .surface button.inline-action { display: inline-block; width: auto; min-height: 32px; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; font-weight: 650; color: var(--primary); background: var(--primary-soft); border: 1px solid #c3addd; border-radius: 999px; vertical-align: baseline; }
-.request-modes { display: flex; gap: 6px; margin-bottom: 14px; padding: 2px 2px 6px; overflow-x: auto; scrollbar-width: none; }
-.request-modes::-webkit-scrollbar { display: none; }
-.request-modes button { display: inline-flex; flex: none; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+.request-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.request-modes button { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 0;
   padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); text-align: center; color: var(--ink); font-weight: 650; }
 .request-modes button svg { color: var(--primary); }
 .request-modes button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: white; }
