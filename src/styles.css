@@ -112,6 +112,33 @@ button:disabled { opacity: .5; cursor: default; }
 .chips a[aria-current] { background: var(--primary-soft); border-color: #c3addd; color: var(--primary); }
 .inline-action, .surface button.inline-action { display: inline-block; width: auto; min-height: 32px; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; font-weight: 650; color: var(--primary); background: var(--primary-soft); border: 1px solid #c3addd; border-radius: 999px; vertical-align: baseline; }
 
+
+/* Explore — Quick Help (Stitch 2026) */
+.qh-privacy { display: flex; align-items: flex-start; gap: 12px; border-radius: var(--radius-sm); background: var(--coral-soft); padding: 13px 14px; margin-bottom: 14px; }
+.qh-privacy-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #ffd9c9; color: var(--coral); flex: none; margin-top: 1px; }
+.qh-privacy h2 { font-size: 14px; color: var(--coral-ink); margin: 0 0 2px; }
+.qh-privacy p { font-size: 12px; line-height: 1.45; color: var(--coral-ink); margin: 0; opacity: .85; }
+.qh-for-you { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; }
+.qh-for-you h2 { margin: 0; }
+.qh-count { padding: 2px 9px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-ink); font-size: 12px; font-weight: 750; }
+.opportunity-card { display: grid; gap: 11px; }
+.qh-top { display: flex; align-items: flex-start; gap: 11px; }
+.qh-tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--coral-soft); color: var(--coral); flex: none; }
+.qh-heading { flex: 1; min-width: 0; }
+.qh-heading h2 { font-size: 16px; line-height: 1.3; margin: 5px 0 3px; }
+.qh-chiprow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.qh-topic { padding: 3px 10px; border-radius: 999px; background: var(--coral-soft); color: var(--coral-ink); font-size: 11px; font-weight: 700; }
+.qh-course { padding: 3px 10px; border-radius: 999px; background: #f2ecf9; color: var(--muted); font-size: 11px; font-weight: 700; }
+.qh-urgent { padding: 3px 10px; border-radius: 999px; background: var(--coral); color: #fff; font-size: 11px; font-weight: 700; }
+.qh-invited { padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 700; }
+.qh-desc { font-size: 13px; color: var(--muted); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qh-chips span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #f4effa; color: var(--ink); font-size: 11px; font-weight: 650; }
+.qh-window { font-size: 12px; color: var(--muted); margin: 0; }
+.qh-asker { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.qh-asker .mini-avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--coral); color: #fff; font-size: 10px; font-weight: 800; flex: none; }
+.help-card .action { background: var(--coral-grad); box-shadow: 0 6px 16px rgba(240,82,44,.25); }
+
 /* Explore — Projects (Stitch 2026) */
 .project-card { display: grid; gap: 10px; padding: 16px; }
 .project-card.project-full { opacity: .8; background: #f8f4fd; }

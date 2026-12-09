@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { Clock, X, Zap } from 'lucide-react'
 import { displayIdentity, identityLine } from '../lib/authorIdentity'
 import { formatDhaka } from '../lib/dhakaTime'
 import { activityLink, exploreLink } from '../lib/navigation'
 import type { QuickHelpAvailability, QuickHelpRequestView, QuickHelpSummary } from '../lib/quickHelpContract'
 import { skillLabel } from '../lib/skillExchange'
+import { initials } from '../lib/profileDetails'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
 import { AuthorLine } from './AuthorLine'
 import { QuickHelpAvailabilityForm } from './QuickHelpForms'
@@ -160,6 +161,14 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
       </ul>}
     </details>
     {item ? <a className="secondary back-link" href={exploreLink('quick-help')}>Browse all help requests</a> : <>
+      <section className="qh-privacy">
+        <span className="qh-privacy-icon" aria-hidden="true"><Zap size={18} /></span>
+        <div>
+          <h2>Quick Help is private</h2>
+          <p>You only see requests you were invited to or that match your helper availability.
+            Post your own problem and we rank the best helpers for you.</p>
+        </div>
+      </section>
       <div className="form-grid">
         <label>Filter by course<input value={course} onChange={e => setCourse(e.target.value)} maxLength={24} /></label>
         <label>Filter by topic<input value={topic} placeholder="Search a topic, such as SQL" onChange={e => setTopic(e.target.value)} maxLength={48} /></label>
@@ -167,9 +176,31 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
       <div className="chips" role="group" aria-label="Quick Help filters">{filters.map(value =>
         <button key={value} aria-pressed={value === filter} onClick={() => setFilter(value)}>{value}</button>)}</div>
     </>}
+    {!item && !!requests.length && <div className="qh-for-you">
+      <h2>Requests for you</h2><span className="qh-count">{requests.length}</span>
+    </div>}
     {requests.map(request => <article key={request.id} className="surface help-card opportunity-card">
-      <div className="card-head"><h2>{request.title}</h2><span className={'tag' + (request.urgency === 'urgent' ? ' status-cancelled' : '')}>{request.urgency === 'urgent' ? 'Urgent' : 'Invited'}</span></div>
-      <HelpDetails request={request} />
+      <div className="qh-top">
+        <span className="qh-tile" aria-hidden="true"><Zap size={19} /></span>
+        <div className="qh-heading">
+          <div className="qh-chiprow">
+            <span className="qh-topic">{skillLabel(request.topic)}</span>
+            {request.courseCode && <span className="qh-course">{request.courseCode}</span>}
+            {request.urgency === 'urgent' && <span className="qh-urgent">Urgent</span>}
+            {invitedToHelp(request) && <span className="qh-invited">Invited</span>}
+          </div>
+          <h2>{request.title}</h2>
+        </div>
+      </div>
+      <div className="qh-chips">
+        <span><Clock size={12} aria-hidden="true" />{request.durationMins} min</span>
+        <span>{request.meetingMode === 'online' ? 'Online' : 'On campus'}</span>
+        <span>{compensationLabel[request.compensation]}</span>
+      </div>
+      <p className="qh-window">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time
+        {request.maxBudgetBdt !== null && ` · budget ৳${request.maxBudgetBdt}`}</p>
+      <p className="qh-asker"><span className="mini-avatar" aria-hidden="true">{initials(request.requesterName)}</span>
+        <span>{request.requesterName} asks{request.requesterProgram ? ' · ' + request.requesterProgram : ''}</span></p>
       {invitedToHelp(request) ? <InvitationResponse request={request} connection={connection} accepted={() => showHelping(request.id)} />
         : request.canClaim ? <ClaimControl request={request} connection={connection} claim={() => showHelping(request.id)} />
           : request.myOffer ? <p className="meta">{request.myOffer.status === 'pending'
