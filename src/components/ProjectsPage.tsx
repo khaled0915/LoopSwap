@@ -38,7 +38,8 @@ function ActivityProjects({ projects, section, viewerId }: {
     return <section aria-label="My teams">
       <h2>My teams ({teams.length})</h2>
       {teams.map(view => <ProjectCard key={view.id} view={view}
-        activity={view.ownerId === viewerId ? 'You own this project' : 'You are a team member'} />)}
+        activity={view.ownerId === viewerId ? 'You own this project' : 'You are a team member'}
+        actionLabel={view.ownerId === viewerId ? 'Manage project' : undefined} />)}
       {!teams.length && <div className="surface"><h2>No teams yet</h2>
         <p>Accepted applications and projects you own appear here.</p></div>}
     </section>
@@ -48,7 +49,8 @@ function ActivityProjects({ projects, section, viewerId }: {
     {owned.map(view => {
       const waiting = view.applications.filter(item => item.status === 'pending').length
       return <ProjectCard key={view.id} view={view}
-        activity={waiting ? `${waiting} application${waiting === 1 ? '' : 's'} waiting for review` : 'No applications waiting'} />
+        activity={waiting ? `${waiting} application${waiting === 1 ? '' : 's'} waiting for review` : 'No applications waiting'}
+        actionLabel={waiting ? 'Review applications' : 'Manage project'} />
     })}
     {!owned.length && <div className="surface"><h2>No projects yet</h2>
       <p>Publish a project, research idea or competition entry and recruit teammates.</p></div>}

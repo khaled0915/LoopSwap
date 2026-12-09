@@ -9,7 +9,7 @@ function seatInfo(view: ProjectView) {
   return { filled, full, pct: view.maxTeamSize > 0 ? Math.round((filled / view.maxTeamSize) * 100) : 0 }
 }
 
-export function ProjectCard({ view, activity }: { view: ProjectView; activity?: string }) {
+export function ProjectCard({ view, activity, actionLabel }: { view: ProjectView; activity?: string; actionLabel?: string }) {
   const seats = seatInfo(view)
   const matched = view.fit?.matchedSkills ?? []
   return <article className={'surface project-card' + (seats.full ? ' project-full' : '')}>
@@ -42,7 +42,7 @@ export function ProjectCard({ view, activity }: { view: ProjectView; activity?: 
     {activity && <p className="meta project-activity">{activity}</p>}
     {seats.full
       ? <a className="project-view" href={exploreLink('projects',view.id)}>View project</a>
-      : <a className="project-open" href={exploreLink('projects',view.id)}>Open project</a>}
+      : <a className="project-open" href={exploreLink('projects',view.id)}>{actionLabel ?? 'Open project'}</a>}
   </article>
 }
 

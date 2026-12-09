@@ -55,6 +55,12 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
     if (open) bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   },[open, messages.length])
 
+  useEffect(() => {
+    const reveal = () => setOpen(true)
+    window.addEventListener('loopswap:open-copilot', reveal)
+    return () => window.removeEventListener('loopswap:open-copilot', reveal)
+  },[])
+
   async function send(body: string) {
     const trimmed = body.trim()
     if (!trimmed || connection.busy || !connection.writable) return

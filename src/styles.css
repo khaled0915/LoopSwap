@@ -116,6 +116,60 @@ button:disabled { opacity: .5; cursor: default; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+
+
+/* Activity hub (Stitch 2026) */
+.activity-services { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.activity-services a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 650; color: var(--ink); text-decoration: none; }
+.activity-services a svg { color: var(--primary); }
+.activity-services a.exchange-mode svg { color: var(--primary); }
+.activity-services a.quick-help-mode svg { color: var(--coral); }
+.activity-services a.projects-mode svg { color: var(--teal); }
+.activity-services a.community-mode svg { color: var(--pink); }
+.activity-services a[aria-current=true] { color: #fff; }
+.activity-services a[aria-current=true] svg { color: #fff; }
+.activity-services a.exchange-mode[aria-current=true] { background: var(--primary); border-color: var(--primary); }
+.activity-services a.quick-help-mode[aria-current=true] { background: var(--coral); border-color: var(--coral); }
+.activity-services a.projects-mode[aria-current=true] { background: var(--teal); border-color: var(--teal); }
+.activity-services a.community-mode[aria-current=true] { background: var(--pink); border-color: var(--pink); }
+.tab-count { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); font-size: 11px; font-weight: 800; margin-left: 4px; }
+.activity-attention { margin-top: 18px; }
+.activity-attention h2 { margin: 0 0 8px; }
+
+/* Create — service picker cards + forms (Stitch 2026) */
+.create-cards-heading { margin: 4px 0 2px; }
+.create-cards-intro { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+.create-cards { display: grid; gap: 10px; margin-bottom: 14px; }
+.create-card { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); padding: 15px 14px; min-height: 44px; }
+.create-card:active { transform: scale(.99); }
+.create-card-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; flex: none; }
+.create-card.exchange-mode .create-card-icon { background: var(--primary-soft); color: var(--primary); }
+.create-card.quick-help-mode .create-card-icon { background: var(--coral-soft); color: var(--coral); }
+.create-card.projects-mode .create-card-icon { background: var(--teal-soft); color: var(--teal); }
+.create-card.community-mode .create-card-icon { background: var(--pink-soft); color: var(--pink); }
+.create-card-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.create-card-text strong { font-size: 15px; font-weight: 750; font-family: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif; letter-spacing: -.02em; }
+.create-card-text span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.create-card-text small { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.create-card.exchange-mode small { color: var(--primary); }
+.create-card.quick-help-mode small { color: var(--coral); }
+.create-card.projects-mode small { color: var(--teal); }
+.create-card.community-mode small { color: var(--pink); }
+.create-card-chevron { color: var(--muted); flex: none; }
+.copilot-hint { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; border-radius: var(--radius); border: 1px solid #ddd4ff; background: var(--primary-soft); padding: 13px 15px; margin-bottom: 15px; color: var(--primary); }
+.copilot-hint > svg { flex: none; }
+.copilot-hint > span:not(.copilot-hint-action) { display: grid; flex: 1; min-width: 0; }
+.copilot-hint b { font-size: 13px; color: var(--ink); }
+.copilot-hint small { font-size: 12px; color: var(--muted); }
+.copilot-hint-action { flex: none; font-size: 12px; font-weight: 750; padding: 7px 12px; border-radius: 999px; background: var(--primary-grad); color: #fff; }
+.copilot-hint:active { transform: scale(.99); }
+.form-section-head { display: flex; align-items: center; gap: 9px; margin: 16px 0 10px; padding-top: 13px; border-top: 1px solid var(--line); }
+.form-section-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 12px; font-weight: 800; flex: none; }
+.form-section-head h3 { margin: 0; font-size: 15px; }
+.form-section-step { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--muted); }
+.project-publish { background: var(--teal-grad); box-shadow: 0 6px 16px rgba(13,148,136,.25); }
+.project-publish-note { text-align: center; margin: 6px 0 0; }
+
 /* Explore — Community (Stitch 2026) */
 .comm-card { display: grid; gap: 9px; padding: 16px; position: relative; }
 .comm-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -451,3 +505,6 @@ main textarea { min-height: 88px; resize: vertical; }
 .copilot-input { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line, #e5e0da); background: var(--surface, #fff); }
 .copilot-input input { flex: 1; min-height: 44px; border: 1px solid var(--line, #e5e0da); border-radius: 10px; padding: 0 12px; font-size: 14px; }
 .copilot-input button { min-height: 44px; border-radius: 10px; padding: 0 16px; font-weight: 700; }
+
+/* chip groups inside forms/cards keep pill sizing, not block buttons */
+.surface .chips button, form .chips button, .ring-card .chips button { display: inline-flex; width: auto; margin-top: 0; }

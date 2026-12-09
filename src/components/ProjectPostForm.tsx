@@ -42,9 +42,13 @@ export function ProjectPostForm({ connection, posted }: {
     if (sent) posted(projectId)
   }
 
-  return <form className="surface" onSubmit={submit}>
+  return <form className="surface project-form" onSubmit={submit}>
     <h2>Recruit your team</h2>
     <p className="meta">Publish a project, research idea, competition or startup concept and find AIUB teammates.</p>
+    <div className="form-section-head">
+      <span className="form-section-num" aria-hidden="true">1</span>
+      <h3>The idea</h3><span className="form-section-step">Step 1 of 3</span>
+    </div>
     <label>Project title<input required minLength={projectLimits.title[0]} maxLength={projectLimits.title[1]}
       value={draft.title} onChange={e => set({ title: e.target.value })}
       placeholder="AIUB Hackathon: campus navigation assistant" /></label>
@@ -57,6 +61,10 @@ export function ProjectPostForm({ connection, posted }: {
     <label>Objectives<textarea required minLength={projectLimits.objectives[0]} maxLength={projectLimits.objectives[1]} rows={2}
       value={draft.objectives} onChange={e => set({ objectives: e.target.value })}
       placeholder="Ship a working prototype in four weeks…" /></label>
+    <div className="form-section-head">
+      <span className="form-section-num" aria-hidden="true">2</span>
+      <h3>Who you need</h3><span className="form-section-step">Step 2 of 3</span>
+    </div>
     <div className="form-grid">
       <label>Required skills<input value={skills} onChange={e => setSkills(e.target.value)} maxLength={200}
         placeholder="react, typescript, ui design" aria-describedby="skills-hint" />
@@ -71,6 +79,10 @@ export function ProjectPostForm({ connection, posted }: {
       <label>Expected duration<input required maxLength={projectLimits.duration[1]} value={draft.duration}
         onChange={e => set({ duration: e.target.value })} placeholder="4 weeks" /></label>
     </div>
+    <div className="form-section-head">
+      <span className="form-section-num" aria-hidden="true">3</span>
+      <h3>Working style</h3><span className="form-section-step">Step 3 of 3</span>
+    </div>
     <label>Availability expectation<input required maxLength={projectLimits.availabilityText[1]} value={draft.availability}
       onChange={e => set({ availability: e.target.value })} placeholder="Evenings after 6pm, twice a week" /></label>
     <fieldset>
@@ -80,7 +92,8 @@ export function ProjectPostForm({ connection, posted }: {
           aria-pressed={draft.collaboration === mode} onClick={() => set({ collaboration: mode })}>{mode}</button>)}
       </div>
     </fieldset>
-    <button className="action" disabled={!valid || !connection.writable || submitting}>
+    <button className="action project-publish" disabled={!valid || !connection.writable || submitting}>
       {submitting ? 'Publishing…' : 'Publish project'}</button>
+    <p className="meta project-publish-note">Visible to all AIUB students</p>
   </form>
 }

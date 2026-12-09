@@ -134,6 +134,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
       {showHelpFeedback && <QuickHelpFeedback connection={help} />}
       {page !== 'home' && page !== 'engine' && page !== 'leaderboard' && <h1>{labels[page]}</h1>}
       {page === 'explore' && <p className="page-helper">Find swaps, helpers, teammates and discussions on campus</p>}
+      {page === 'activity' && <p className="page-helper">Everything you’re part of, in one place</p>}
       {(page === 'create' || page === 'explore') && <RequestModePicker mode={service} page={page} item={item} choose={(mode,type) => {
         location.hash = page === 'create' ? createLink(mode,type) : exploreLink(mode)
       }} />}
@@ -192,7 +193,10 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
           update={value => { if (helpEditable) quick.update(value) }} discard={quick.edited ? () => quick.clear() : undefined} />
       </>}
       {page === 'activity' && <Activity route={route} demo={demo} profile={profile} help={help} rings={rings}
-        requests={personal} helpActor={helpActor} community={community} projects={projectActivity} />}
+        requests={personal} helpActor={helpActor} community={community} projects={projectActivity} attention={attention}
+        projectCounts={{ projects: (projects.snapshot?.projects ?? []).filter(view => view.ownerId === helpActor).length,
+          applications: (projects.snapshot?.projects ?? []).filter(view => view.ownerId !== helpActor && view.myApplication).length,
+          teams: (projects.snapshot?.projects ?? []).filter(view => view.member).length }} />}
       {page === 'leaderboard' && <Leaderboard guest={demo.guest} viewerId={profile.id} exchange={demo.exchange}
         requests={help.snapshot?.requests ?? []} demoHelp={demo.guest && help.demoState ? help.demoState.requests.flatMap(request =>
           request.session?.status === 'resolved' && request.claim?.status === 'accepted'
