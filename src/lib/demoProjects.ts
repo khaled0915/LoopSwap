@@ -188,11 +188,11 @@ export function seedProjects(now = Date.now()): DemoProjectsState {
 function membersOf(project: DemoProject) {
   const identity = personaIdentityFor(project.ownerName)
   return [
-    { id: project.ownerName, name: project.ownerName, program: identity.program, faculty: identity.faculty,
+    { id: project.ownerName, name: project.ownerName, program: identity.program, faculty: identity.faculty, university: identity.university,
       skills: [] as string[], owner: true, joinedAt: project.createdAt },
     ...project.applications.filter(item => item.status === 'accepted').map(item => {
       const applicant = personaIdentityFor(item.applicantName)
-      return { id: item.applicantName, name: item.applicantName, program: applicant.program, faculty: applicant.faculty,
+      return { id: item.applicantName, name: item.applicantName, program: applicant.program, faculty: applicant.faculty, university: applicant.university,
         skills: skillsOf(item.applicantName), owner: false, joinedAt: item.respondedAt ?? item.createdAt }
     }),
   ]
@@ -220,12 +220,13 @@ export function readDemoProjects(state: DemoProjectsState, actor: DemoPersona) {
       collaboration: project.collaboration,
       id: project.id, ownerId: project.ownerName, ownerName: project.ownerName,
       ownerProgram: personaIdentityFor(project.ownerName).program, ownerFaculty: personaIdentityFor(project.ownerName).faculty,
+      ownerUniversity: personaIdentityFor(project.ownerName).university,
       ownerSkills: [],
       status: project.status, members, openSeats: project.maxTeamSize - members.length,
       applications: own ? project.applications.map(item => {
         const identity = personaIdentityFor(item.applicantName)
         return { ...item, applicantId: item.applicantName, applicantProgram: identity.program,
-          applicantFaculty: identity.faculty, profileSkills: skillsOf(item.applicantName) }
+          applicantFaculty: identity.faculty, applicantUniversity: identity.university, profileSkills: skillsOf(item.applicantName) }
       }) : [],
       myApplication: mine ? { status: mine.status, skills: mine.skills, contribution: mine.contribution,
         experience: mine.experience, availability: mine.availability, motivation: mine.motivation,

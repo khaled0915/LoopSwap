@@ -39,7 +39,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('contribution leaderboard with Postgre
       if (url.pathname !== '/auth/v1/user' || !token || !ids.includes(token)) {
         return Response.json({ message: 'Invalid session' }, { status: 401 })
       }
-      return Response.json({ id: token, aud: 'authenticated', user_metadata: {} })
+      return Response.json({ id: token, aud: 'authenticated', email_confirmed_at: '2026-01-01T00:00:00Z', user_metadata: {} })
     })
     for (const [index, id] of ids.entries()) {
       await db.query('insert into auth.users(id,email) values ($1,$2) on conflict (id) do nothing', [id, id + '@campus.example'])

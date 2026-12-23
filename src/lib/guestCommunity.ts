@@ -18,7 +18,7 @@ const iso = (time: number) => new Date(time).toISOString()
 
 function personaIdentityForAsFields(authorName: string) {
   const identity = personaIdentityFor(authorName)
-  return { authorProgram: identity.program, authorFaculty: identity.faculty }
+  return { authorProgram: identity.program, authorFaculty: identity.faculty, authorUniversity: identity.university }
 }
 const excerpt = (text: string) => text.length <= communityLimits.excerpt ? text : text.slice(0, communityLimits.excerpt - 1).trimEnd() + '…'
 

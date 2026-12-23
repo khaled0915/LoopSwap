@@ -32,7 +32,7 @@ export function InviteHelpers({ request, connection }: { request: QuickHelpReque
       <ul className="help-list">{invitations.map(item => <li key={item.id}>
         <b>{item.helperName}</b><span className="meta"> · {invitationLabel[item.status]}
           {item.status === 'pending' && ` · answer due ${formatDhaka(item.respondBy)}`}</span>
-        <p className="meta">{identityLine(displayIdentity(item.helperName,item.helperProgram,item.helperFaculty))}</p>
+        <p className="meta">{identityLine(displayIdentity(item.helperName,item.helperProgram,item.helperFaculty,item.helperUniversity))}</p>
       </li>)}</ul>
       {open && <p className="meta">{awaiting
         ? 'Invitations go one at a time. Only the helper whose turn it is can see and accept this request; if they pass or run out of time, the next is asked automatically.'

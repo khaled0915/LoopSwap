@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import App from '../App'
 import { emptyExchange } from '../lib/campusContract'
+import { emptyProfileDetails } from '../lib/profileDetails'
 import { uuid } from '../lib/skillExchange'
 
 const mocks = vi.hoisted(() => ({
@@ -36,7 +37,7 @@ function testSession(token: string, displayName?: string): Session {
       created_at:'2026-12-04T00:00:00Z' } }
 }
 
-it('signs in a confirmed showcase account without marking it as an AIUB student', async () => {
+it('signs in a confirmed showcase account without an AIUB email badge', async () => {
   const session = testSession('showcase-session','Khaled')
   session.user.email = 'khaled@loopswap.example'
   session.user.email_confirmed_at = new Date().toISOString()
@@ -45,6 +46,7 @@ it('signs in a confirmed showcase account without marking it as an AIUB student'
     ? { workspace:'showcase',requests:[],availability:[],discovery:[] }
     : { profile:{ id:session.user.id,name:'Khaled' },workspace:'showcase',market:emptyExchange })))
   render(<App />)
+  fireEvent.click(await screen.findByRole('button',{name:/Get started/}))
   fireEvent.change(await screen.findByLabelText('Email'),{target:{value:'khaled@loopswap.example'}})
   fireEvent.change(screen.getByLabelText('Password'),{target:{value:'Showcase Password 28'}})
   fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
@@ -52,8 +54,35 @@ it('signs in a confirmed showcase account without marking it as an AIUB student'
   expect(mocks.signInWithPassword).toHaveBeenCalledWith({ email:'khaled@loopswap.example',password:'Showcase Password 28' })
   fireEvent.click(screen.getByRole('link',{name:'Open profile'}))
   await screen.findByText('Showcase demo account')
-  expect(screen.queryByText('AIUB student email verified')).toBeNull()
+  expect(screen.queryByText(/AIUB email/)).toBeNull()
   expect(await screen.findByRole('link',{name:'Demo Tools'})).toBeTruthy()
+})
+
+it.each([
+  ['25-12345-1@student.aiub.edu',true,true], ['25-12345-1@student.aiub.edu',false,false], ['sam@university.example',true,false],
+])('shows the AIUB email badge only when it is true: %s, confirmed %s', async (email,confirmed,badge) => {
+  const session = testSession('badge-session','Campus Student')
+  session.user.email = email
+  if (confirmed) session.user.email_confirmed_at = '2026-01-01T00:00:00Z'
+  vi.stubGlobal('fetch',vi.fn(async (path: string) => Response.json(path === '/api/quick-help'
+    ? { workspace:'campus',requests:[],availability:[],discovery:[] }
+    : { profile:{ id:session.user.id,name:'Campus Student',details:{ ...emptyProfileDetails, university:'BRAC University', program:'Physics' } },
+      workspace:'campus',market:emptyExchange })))
+  history.replaceState(null,'','/#profile')
+  render(<App />)
+  act(() => mocks.notify('SIGNED_IN',session))
+  await screen.findByRole('heading',{name:'Campus Student'})
+  expect(!!screen.queryByText('AIUB email confirmed')).toBe(badge)
+  expect(screen.getAllByText('BRAC University (self-declared)').length).toBeGreaterThan(0)
+  expect(document.body.textContent).not.toMatch(/verified/i)
+})
+
+it('welcomes any student on the landing page without claims the product cannot support', async () => {
+  render(<App />)
+  await screen.findByText('Open to students from any university')
+  expect(document.body.textContent).not.toMatch(/verified|100% free|zero tuition|happening on campus|AIUB students|sign up/i)
+  fireEvent.click(screen.getByRole('button',{ name:/Explore the demo/ }))
+  await screen.findByRole('combobox',{ name:'Demo identity' })
 })
 
 it('keeps signed-in drafts and the personal activity view separate from discovery', async () => {

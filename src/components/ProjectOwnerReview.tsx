@@ -25,7 +25,7 @@ function ApplicationCard({ application, connection, projectId }: {
   return <article className="surface application-card">
     <div className="applicant-head">
       <span className="applicant-id" style={{flex:1,minWidth:0}}><AuthorLine name={application.applicantName} program={application.applicantProgram}
-        faculty={application.applicantFaculty} /></span>
+        faculty={application.applicantFaculty} university={application.applicantUniversity} /></span>
       <CompatibilityBadge application={application} />
       <span className={'tag community-tag status-' + application.status}>{application.status}</span>
     </div>

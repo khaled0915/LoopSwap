@@ -28,7 +28,7 @@ export function ProjectTeamSpace({ view, connection, viewerId }: {
     <div className="surface">
       <ul className="member-list">
         {view.members.map(member => <li key={member.id} className="member-row">
-          <AuthorLine name={member.name} program={member.program} faculty={member.faculty} />
+          <AuthorLine name={member.name} program={member.program} faculty={member.faculty} university={member.university} />
           {member.owner
             ? <span className="meta owner-badge"><Crown size={13} aria-hidden="true" /> Owner</span>
             : own && <span className="member-actions">

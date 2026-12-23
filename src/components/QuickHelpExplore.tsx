@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Clock, X, Zap } from 'lucide-react'
-import { displayIdentity, identityLine } from '../lib/authorIdentity'
+import { displayIdentity, identityLine, shortIdentityLine } from '../lib/authorIdentity'
 import { formatDhaka } from '../lib/dhakaTime'
 import { activityLink, exploreLink } from '../lib/navigation'
 import type { QuickHelpAvailability, QuickHelpRequestView, QuickHelpSummary } from '../lib/quickHelpContract'
@@ -34,7 +34,7 @@ export function QuickHelpFeedback({ connection }: { connection: QuickHelpConnect
 function HelpDetails({ request }: { request: QuickHelpSummary }) {
   return <>
     <p><b>{skillLabel(request.topic)}</b>{request.courseCode && ' · ' + request.courseCode}</p>
-    <AuthorLine name={request.requesterName} program={request.requesterProgram} faculty={request.requesterFaculty} />
+    <AuthorLine name={request.requesterName} program={request.requesterProgram} faculty={request.requesterFaculty} university={request.requesterUniversity} />
     <p className="meta">{request.durationMins} min · {request.meetingMode === 'online' ? 'Online' : 'On campus'}
       {' · ' + compensationLabel[request.compensation]}{request.maxBudgetBdt !== null && ` · budget ৳${request.maxBudgetBdt}`}</p>
     <p className="meta">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time</p>
@@ -74,7 +74,7 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
       <h3>Community offers</h3>
       {request.offers.map(offer => <div key={offer.studentId} className="offer-row">
         <p><b>{offer.studentName}</b>
-          <span className="meta"> · {identityLine(displayIdentity(offer.studentName,offer.studentProgram,offer.studentFaculty))}</span></p>
+          <span className="meta"> · {identityLine(displayIdentity(offer.studentName,offer.studentProgram,offer.studentFaculty,offer.studentUniversity))}</span></p>
         {!!offer.studentSkills.length && <p className="meta">Skills: {offer.studentSkills.join(', ')}</p>}
         <p className="meta">{offer.proposedFeeBdt === null ? 'Volunteer help — no fee' : `Paid help — proposed fee ৳${offer.proposedFeeBdt}`}</p>
         {offer.status === 'pending' && request.status === 'open' && <>
@@ -89,7 +89,7 @@ function PersonalHelpCard({ request, connection, userId, guest }: {
     </div>}
     {invited && <InvitationResponse request={request} connection={connection} />}
     {claim && <p>Helper <b>{claim.helperName}</b>
-      <span className="meta"> · {identityLine(displayIdentity(claim.helperName,claim.helperProgram,claim.helperFaculty))}</span></p>}
+      <span className="meta"> · {identityLine(displayIdentity(claim.helperName,claim.helperProgram,claim.helperFaculty,claim.helperUniversity))}</span></p>}
     {claim?.proposedFeeBdt !== null && claim?.proposedFeeBdt !== undefined && claim.status === 'pending' &&
       <p>Proposed session fee: <b>৳{claim.proposedFeeBdt} BDT</b></p>}
     {claim?.status === 'pending' && own && claim.proposedFeeBdt === null &&
@@ -179,7 +179,7 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
     {!item && !!requests.length && <div className="qh-for-you">
       <h2>Requests for you</h2><span className="qh-count">{requests.length}</span>
     </div>}
-    {requests.map(request => <article key={request.id} className="surface help-card opportunity-card">
+    <div className="card-grid">{requests.map(request => <article key={request.id} className="surface help-card opportunity-card">
       <div className="qh-top">
         <span className="qh-tile" aria-hidden="true"><Zap size={19} /></span>
         <div className="qh-heading">
@@ -200,7 +200,7 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
       <p className="qh-window">{formatDhaka(request.availableFrom)} – {formatDhaka(request.availableUntil)} Dhaka time
         {request.maxBudgetBdt !== null && ` · budget ৳${request.maxBudgetBdt}`}</p>
       <p className="qh-asker"><span className="mini-avatar" aria-hidden="true">{initials(request.requesterName)}</span>
-        <span>{request.requesterName} asks{request.requesterProgram ? ' · ' + request.requesterProgram : ''}</span></p>
+        <span>{request.requesterName} asks · {shortIdentityLine(displayIdentity(request.requesterName,request.requesterProgram,request.requesterFaculty,request.requesterUniversity))}</span></p>
       {invitedToHelp(request) ? <InvitationResponse request={request} connection={connection} accepted={() => showHelping(request.id)} />
         : request.canClaim ? <ClaimControl request={request} connection={connection} claim={() => showHelping(request.id)} />
           : request.myOffer ? <p className="meta">{request.myOffer.status === 'pending'
@@ -210,7 +210,7 @@ export function QuickHelpExplore({ connection, courses, item, guest }: {
               : 'This request is no longer open.'}</p>
             : request.canOffer ? <OfferControl request={request} connection={connection} />
               : <p className="meta">Your current helper availability does not qualify for this request.</p>}
-    </article>)}
+    </article>)}</div>
     {!requests.length && <section className="surface">
       <h2>{item ? 'This request is no longer available' : 'No help invitations right now'}</h2>
       {filter === 'My Courses' && !courses.length ? guest

@@ -67,7 +67,7 @@ async function requireProfile(db: PoolClient, userId: string) {
 async function readSessions(db: PoolClient, workspace: Workspace, userId: string) {
   const { rows } = await db.query<SessionRow>(`
     select s.help_request_id "helpRequestId", s.claim_id "claimId", hp.display_name "helperName",
-      hd.details->>'program' "helperProgram", hd.details->>'faculty' "helperFaculty",
+      hd.details->>'program' "helperProgram", hd.details->>'faculty' "helperFaculty", hd.details->>'university' "helperUniversity",
       c.status in ('relayed','cancelled') archived,
       jsonb_build_object('status',s.status,'meetup',s.meetup,
         'sharedWindow',(
@@ -113,6 +113,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
   const { rows: requests } = await db.query<WithDates<RequestRow>>(`
     select q.id, q.requester_id "requesterId", p.display_name "requesterName",
       rd.details->>'program' "requesterProgram", rd.details->>'faculty' "requesterFaculty",
+      rd.details->>'university' "requesterUniversity",
       q.title, q.topic, q.course_code "courseCode", q.urgency, q.duration_mins "durationMins",
       q.meeting_mode "meetingMode", q.available_from "availableFrom", q.available_until "availableUntil",
       q.compensation, q.max_budget_bdt "maxBudgetBdt",
@@ -125,19 +126,20 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
       case when c.id is not null and $2 in (c.requester_id,c.helper_id) then jsonb_build_object(
         'id', c.id, 'helperId', c.helper_id, 'helperName', helper.display_name, 'status', c.status,
         'helperProgram', cd.details->>'program', 'helperFaculty', cd.details->>'faculty',
+        'helperUniversity', cd.details->>'university',
         'proposedFeeBdt', c.proposed_fee_bdt, 'agreedFeeBdt', c.agreed_fee_bdt, 'feeAgreedAt', c.fee_agreed_at,
         'feeRevisionBdt', c.fee_revision_bdt, 'feeRevisionBy', c.fee_revision_by
       ) end claim,
       case when q.requester_id=$2 and q.cancelled_at is null and c.id is null and ${quickHelpHasTime} then coalesce((
         select jsonb_agg(jsonb_build_object('id', ranked.id, 'name', ranked.name, 'program', ranked.program,
-            'faculty', ranked.faculty, 'reasons', ranked.reasons, 'helpMode', ranked.help_mode,
+            'faculty', ranked.faculty, 'university', ranked.university, 'reasons', ranked.reasons, 'helpMode', ranked.help_mode,
             'defaultRateBdt', ranked.default_rate_bdt, 'semantic', not ranked.exact,
             'explanation', q.ai_analysis #>> array['verdicts',ranked.id::text,'explanation'],
             'tier', case when ranked.exact then 'best' else 'related' end)
           order by ranked.exact desc,ranked.same_course desc,ranked.time_overlap desc,ranked.name,ranked.id)
         from (
           select distinct on (h.helper_id) h.helper_id id, hp.display_name name, hd.details->>'program' program,
-            hd.details->>'faculty' faculty, h.help_mode, h.default_rate_bdt, (h.topic=q.topic) exact,
+            hd.details->>'faculty' faculty, hd.details->>'university' university, h.help_mode, h.default_rate_bdt, (h.topic=q.topic) exact,
             coalesce(h.course_code=q.course_code,false) same_course,
             least(h.available_until,q.available_until)-greatest(h.available_from,q.available_from,now()) time_overlap,
             array_remove(array[case when h.topic=q.topic then 'Declared topic match' end,'Availability fits the session',
@@ -155,6 +157,7 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
       case when q.requester_id=$2 then coalesce((
         select jsonb_agg(jsonb_build_object('studentId',o.student_id,'studentName',op.display_name,
           'studentProgram',od.details->>'program','studentFaculty',od.details->>'faculty',
+          'studentUniversity',od.details->>'university',
           'studentSkills',coalesce((select jsonb_agg(value) from jsonb_array_elements_text(od.details->'teachSkills') value),'[]'::jsonb),
           'proposedFeeBdt',o.proposed_fee_bdt,'status',o.status,'createdAt',o.created_at) order by o.created_at,o.student_id)
         from loopswap.quick_help_offers o

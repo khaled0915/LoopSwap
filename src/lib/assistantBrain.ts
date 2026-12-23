@@ -115,13 +115,13 @@ function composeProject(digest: CopilotDigest, subject: string): AssistantDraft 
   return { service: 'projects', label: 'Project post draft', text:
 `Title: ${topic.charAt(0).toUpperCase() + topic.slice(1)}
 
-Description: We are building ${topic} and looking for teammates at AIUB. The project aims to ship a working version this term, with clear roles for everyone involved.
+Description: We are building ${topic} and looking for teammates. The project aims to ship a working version this term, with clear roles for everyone involved.
 
 Objectives: define scope in week one, build iteratively, and demo at the end.
 
 Required skills: ${skillLine}
 
-Why you fit as the owner: your profile already lists ${skillLine} — mention them in the post so the AI matching works in your favour.` }
+Why you fit as the owner: your profile already lists ${skillLine} — mention them in the post so the right teammates recognise the fit.` }
 }
 
 function composeQuickHelp(subject: string): AssistantDraft {
@@ -152,7 +152,7 @@ function composeCommunity(subject: string): AssistantDraft {
   return { service: 'community', label: 'Community post draft', text:
 `Title: ${topic.charAt(0).toUpperCase() + topic.slice(1)}
 
-Body: Share what you have tried or what you are comparing — concrete questions get answers at AIUB, open-ended ones get silence. End with the one specific thing you want replies to answer.` }
+Body: Share what you have tried or what you are comparing — specific questions are easier to answer than broad ones. End with the one specific thing you want replies to answer.` }
 }
 
 export function compose(digest: CopilotDigest, message: string): CopilotReply {

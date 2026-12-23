@@ -53,6 +53,7 @@ export type ApplicationView = ApplicationDraft & {
   applicantName: string
   applicantProgram: string | null
   applicantFaculty: string | null
+  applicantUniversity: string | null
   profileSkills: string[]
   status: ApplicationStatus
   compatibility: Compatibility | null
@@ -64,6 +65,7 @@ export type TeamMember = {
   name: string
   program: string | null
   faculty: string | null
+  university: string | null
   skills: string[]
   owner: boolean
   joinedAt: string
@@ -75,6 +77,7 @@ export type ProjectView = ProjectDraft & {
   ownerName: string
   ownerProgram: string | null
   ownerFaculty: string | null
+  ownerUniversity: string | null
   ownerSkills: string[]
   status: ProjectStatus
   members: TeamMember[]
@@ -111,7 +114,7 @@ export type ProjectsSnapshot = {
 
 export function projectSummary(view: ProjectView) {
   return { id: view.id, title: view.title, category: view.category, ownerName: view.ownerName,
-    ownerProgram: view.ownerProgram, ownerFaculty: view.ownerFaculty, requiredSkills: view.requiredSkills,
+    ownerProgram: view.ownerProgram, ownerFaculty: view.ownerFaculty, ownerUniversity: view.ownerUniversity, requiredSkills: view.requiredSkills,
     desiredRoles: view.desiredRoles, maxTeamSize: view.maxTeamSize, openSeats: view.openSeats,
     status: view.status, duration: view.duration, collaboration: view.collaboration, createdAt: view.createdAt,
     fit: view.fit }

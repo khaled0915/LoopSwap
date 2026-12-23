@@ -40,7 +40,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
       if (url.pathname !== '/auth/v1/user' || !token || ![...profiles,noProfile,...compUsers,...inviteUsers].includes(token)) {
         return Response.json({ message: 'Invalid session' },{ status: 401 })
       }
-      return Response.json({ id: token, aud: 'authenticated', user_metadata: {} })
+      return Response.json({ id: token, aud: 'authenticated', email_confirmed_at: '2026-01-01T00:00:00Z', user_metadata: {} })
     })
     await db.query(await readFile('supabase/contribution_events.sql','utf8'))
     for (const [index, userId] of profiles.entries()) {

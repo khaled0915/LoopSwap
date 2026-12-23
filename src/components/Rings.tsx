@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { displayIdentity } from '../lib/authorIdentity'
+import { displayIdentity, shortIdentityLine } from '../lib/authorIdentity'
 import { skillLabel, type Intent, type Ring } from '../lib/skillExchange'
 import type { Demo } from '../lib/useDemoExchange'
 import { RingCoordination } from './RingCoordination'
@@ -84,7 +84,7 @@ export function RingCard({ ring, demo, userId }: { ring: Ring; demo: Demo; userI
       return <li key={m.intentId}>
         <span className="ring-plan-avatar" style={{ background: tone.fill, color: tone.ink }} aria-hidden="true">{members[i].userName[0]}</span>
         <span className="ring-plan-text"><strong>{members[i].userName}{members[i].userId === userId ? ' (you)' : ''}</strong>
-          <span className="meta member-program">{displayIdentity(members[i].userName,members[i].userProgram,members[i].userFaculty).program ?? 'AIUB student'}</span>
+          <span className="meta member-program">{shortIdentityLine(displayIdentity(members[i].userName,members[i].userProgram,members[i].userFaculty,members[i].userUniversity))}</span>
           <span className="ring-plan-skills">Teaches {skillLabel(members[i].offerSkill)} · Learns {skillLabel(members[i].needSkill)}</span></span>
         <span className={'ring-plan-status ' + (m.completed ? 'done' : m.accepted ? 'confirmed' : 'pending')}>
           {m.completed ? 'Help done' : m.accepted ? 'Confirmed' : 'Awaiting confirm'}</span>

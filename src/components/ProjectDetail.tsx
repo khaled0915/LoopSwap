@@ -52,7 +52,7 @@ export function ProjectDetail({ view, connection, viewerId }: {
     <section className="surface">
       <div className="card-head"><h2>{view.title}</h2><span className={'tag community-tag status-' + view.status}>
         {view.status.replace('_',' ')}</span></div>
-      <AuthorLine name={view.ownerName} program={view.ownerProgram} faculty={view.ownerFaculty} />
+      <AuthorLine name={view.ownerName} program={view.ownerProgram} faculty={view.ownerFaculty} university={view.ownerUniversity} />
       <p className="meta">{view.category} · {view.duration} · {view.collaboration}</p>
       <p>{view.description}</p>
       {!!view.requiredSkills.length && <div className="proj-skill-chips">{view.requiredSkills.map(skill =>

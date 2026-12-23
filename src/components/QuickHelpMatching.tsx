@@ -21,7 +21,7 @@ function RecommendationRow({ helper, selection }: { helper: HelperRecommendation
     </span>
     <span className="helper-text">
       <b>{helper.name}</b>
-      <span className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty))}</span>
+      <span className="meta">{identityLine(displayIdentity(helper.name,helper.program,helper.faculty,helper.university))}</span>
       <span className="helper-reasons">{helper.reasons.join(' · ')}</span>
       {helper.explanation && <span className="meta ai-explanation">{helper.explanation}</span>}
       <span className="helper-fee">{feeLabel(helper)}</span>

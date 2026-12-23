@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { Account, Recovery } from './components/Account'
+import { Landing } from './components/Landing'
 import { AppFrame } from './components/AppFrame'
 import { DemoFeedback, LoadingScreen } from './components/DemoFeedback'
-import { PracticeSignup } from './components/PracticeSignup'
 import { Workspace } from './components/Workspace'
 import { homeLink } from './lib/navigation'
 import { emptyProfileDetails, initials } from './lib/profileDetails'
 import { personas, skillLabel } from './lib/skillExchange'
-import { isStudentEmail } from './lib/studentEmail'
+import { isAiubEmail } from './lib/studentEmail'
 import { accountClient } from './lib/supabase'
 import { useAccount } from './lib/useAccount'
 import { useCampusExchange } from './lib/useCampusExchange'
@@ -77,7 +77,7 @@ function Campus({ session, enterDemo }: { session: Session; enterDemo: () => voi
   const tryDemo = <button className="secondary" onClick={enterDemo}>Try Demo</button>
   if (campus.profile) return <Workspace key={campus.profile.id} demo={campus} profile={campus.profile} help={help} projects={projects} assistant={assistant}
     communityToken={session.access_token}
-    helpActor={campus.profile.id} studentVerified={!!session.user.email_confirmed_at && isStudentEmail(session.user.email)}
+    helpActor={campus.profile.id} aiubEmailConfirmed={!!session.user.email_confirmed_at && isAiubEmail(session.user.email)}
     saveProfile={change => campus.dispatch(change)}
     identity={<a className="avatar" href="#profile" aria-label="Open profile">{initials(campus.profile.name)}</a>}
     modeActions={tryDemo} profileActions={signOut} />
@@ -97,9 +97,8 @@ function Campus({ session, enterDemo }: { session: Session; enterDemo: () => voi
 export default function App() {
   const account = useAccount()
   const [guest,setGuest] = useState(() => sessionValue('loopswap.mode') === 'guest')
-  const [practice,setPractice] = useState(false)
+  const [signingIn, setSigningIn] = useState(() => location.hash === '#signin')
   const mode = (demo: boolean) => {
-    setPractice(false)
     setGuest(demo)
     setSessionValue('loopswap.mode',demo ? 'guest' : 'account')
     location.hash = homeLink
@@ -108,8 +107,8 @@ export default function App() {
     <Recovery active={account.recoveryReady} done={account.leaveRecovery} />}</main></AppFrame>
   if (guest) return <Guest leave={() => mode(false)} />
   if (account.session) return <Campus key={account.session.user.id} session={account.session} enterDemo={() => mode(true)} />
-  if (practice) return <AppFrame><main><PracticeSignup enterDemo={() => mode(true)} back={() => setPractice(false)} /></main></AppFrame>
+  if (!account.loading && !signingIn) return <Landing signIn={() => { setSigningIn(true); location.hash = 'signin' }} demo={() => mode(true)} />
   return <AppFrame><main>{account.loading ? <>
     <LoadingScreen label="account" /><button className="secondary full" onClick={() => mode(true)}>Try Demo</button>
-  </> : <Account demo={() => mode(true)} practice={() => setPractice(true)} />}</main></AppFrame>
+  </> : <Account demo={() => mode(true)} />}</main></AppFrame>
 }

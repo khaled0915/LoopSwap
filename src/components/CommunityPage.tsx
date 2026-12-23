@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, HelpCircle, MessageCircle, ThumbsUp, X } from 'lucide-react'
 import { communityCategories, type CommunityPostSummary, type CommunityPostType, type CommunityThread as Thread } from '../lib/communityContract'
+import { displayIdentity, shortIdentityLine } from '../lib/authorIdentity'
 import { formatDhaka } from '../lib/dhakaTime'
 import { createLink, exploreLink, type CommunitySection } from '../lib/navigation'
 import { useCommunity } from '../lib/useCommunity'
@@ -51,7 +52,7 @@ function PostCard({ post, activity = false }: { post: CommunityPostSummary; acti
     <div className="comm-bottom">
       <span className="comm-author">
         <span className="mini-avatar" aria-hidden="true">{initials(post.authorName)}</span>
-        <span className="comm-author-name">{post.authorName}{post.authorProgram ? ' · ' + post.authorProgram : ''}</span>
+        <span className="comm-author-name">{post.authorName} · {shortIdentityLine(displayIdentity(post.authorName,post.authorProgram,post.authorFaculty,post.authorUniversity))}</span>
         <span aria-hidden="true">·</span>
         <span>{timeAgo(post.createdAt)}{post.edited ? ' · edited' : ''}</span>
       </span>
@@ -92,7 +93,7 @@ function ExploreCommunity({ posts }: { posts: CommunityPostSummary[] }) {
       <button aria-pressed={filter === 'unresolved'} onClick={() => setFilter('unresolved')}>Unresolved</button>
       <button aria-pressed={filter === 'active'} onClick={() => setFilter('active')}>Active discussions</button>
     </div>
-    {visible.map(post => <PostCard key={post.id} post={post} />)}
+    <div className="card-grid">{visible.map(post => <PostCard key={post.id} post={post} />)}</div>
     {!visible.length && <section className="surface"><h2>No matching community posts</h2>
       <p>Search covers the 100 most recent posts. Change the search or category, or start the conversation yourself.</p>
     </section>}

@@ -1,9 +1,7 @@
-import type { User } from '@supabase/supabase-js'
 import type { PoolClient } from 'pg'
 import { communityLimits, type CommunityPostType } from '../src/lib/communityContract.js'
 import { communityCommand } from '../src/lib/communityInput.js'
-import { requireCommunityActor } from './communityAccess.js'
-import { recordRequest } from './exchangeAccess.js'
+import { recordRequest, requireActor } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
 
 const usage = {
@@ -20,8 +18,8 @@ async function limit(db: PoolClient, kind: keyof typeof usage, scope: string[], 
   if (entry.total >= max) throw new ApiError(429,`Too many community ${kind}. Try again later.`)
 }
 
-export async function writeCommunity(db: PoolClient, userId: string, requestId: string, input: unknown, user: User) {
-  const { workspace } = await requireCommunityActor(db,userId,user)
+export async function writeCommunity(db: PoolClient, userId: string, requestId: string, input: unknown) {
+  const { workspace } = await requireActor(db,userId)
   const command = communityCommand(input)
   if (!await recordRequest(db,userId,requestId,{ community: command })) return
   const { postId } = command

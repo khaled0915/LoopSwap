@@ -79,7 +79,7 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
         <header className="copilot-head">
           <span className="copilot-head-icon" aria-hidden="true">✦</span>
           <div><strong>LoopSwap Jarvis</strong>
-            <small>Answers only from real campus data — never invents matches</small></div>
+            <small>Links only to posts that exist here. Check details before you act</small></div>
           <button type="button" className="secondary" aria-label="Close copilot" onClick={() => setOpen(false)}>✕</button>
         </header>
         <div className="copilot-log" onClick={event => { if ((event.target as HTMLElement).closest('a')) setOpen(false) }}>

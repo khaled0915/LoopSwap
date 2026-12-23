@@ -49,6 +49,7 @@ export type CommunityPostSummary = Omit<CommunityDraft,'description'> & {
   authorName: string
   authorProgram: string | null
   authorFaculty: string | null
+  authorUniversity: string | null
   status: CommunityStatus
   replyCount: number
   helpfulCount: number
@@ -64,6 +65,7 @@ export type CommunityReply = {
   authorName: string
   authorProgram: string | null
   authorFaculty: string | null
+  authorUniversity: string | null
   text: string
   createdAt: string
   helpfulCount: number

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createClient, type User } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 import { Pool, type PoolClient } from 'pg'
 import { ExchangeRuleError } from '../src/lib/skillExchange.js'
 import { ApiError, id, object } from './exchangeInput.js'
@@ -11,8 +11,8 @@ export type ApiEnv = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL
 type Operations = {
   name: string
   connectionError: string
-  read: (db: PoolClient, userId: string, request: Request, user: User) => Promise<unknown>
-  write: (db: PoolClient, userId: string, requestId: string, command: unknown, user: User) => Promise<void>
+  read: (db: PoolClient, userId: string, request: Request) => Promise<unknown>
+  write: (db: PoolClient, userId: string, requestId: string, command: unknown) => Promise<void>
 }
 
 async function bodyOf(request: Request) {
@@ -49,7 +49,8 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
     return pool
   }
 
-  async function verifiedUser(request: Request) {
+  // One rule for every service and workspace: signed in, with a confirmed email address.
+  async function confirmedUser(request: Request) {
     const token = request.headers.authorization?.match(/^Bearer ([^\s]+)$/i)?.[1]
     if (!token) throw new ApiError(401,`Sign in to use ${operations.name}.`)
     const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = env()
@@ -61,6 +62,7 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
     const { data, error } = await authClient.auth.getUser(token)
     if (error && (!error.status || error.status >= 500)) throw new ApiError(503,'Could not reach the sign-in service.')
     if (error || !data.user) throw new ApiError(401,'Your session expired. Sign in again.')
+    if (!data.user.email_confirmed_at) throw new ApiError(403,'Confirm your email address to use LoopSwap.')
     return data.user
   }
 
@@ -73,14 +75,14 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
         response.setHeader('Allow','GET, POST')
         throw new ApiError(405,'Unsupported method.')
       }
-      const actor = await verifiedUser(request)
+      const actor = await confirmedUser(request)
       const write = request.method === 'POST' ? await bodyOf(request) : undefined
       const db = await connection().connect()
       try {
         await db.query(write ? 'begin' : 'begin isolation level repeatable read read only')
         await db.query("set local statement_timeout = '5s'")
-        if (write) await operations.write(db,actor.id,id(write.requestId),write.command,actor)
-        const snapshot = await operations.read(db,actor.id,request,actor)
+        if (write) await operations.write(db,actor.id,id(write.requestId),write.command)
+        const snapshot = await operations.read(db,actor.id,request)
         await db.query('commit')
         response.end(JSON.stringify(snapshot))
       } catch (error) {

@@ -32,7 +32,7 @@ const unanswered = `i.status='pending' and i.respond_by>now()`
 
 export const requesterInvitations = `coalesce((
   select jsonb_agg(jsonb_build_object('id',i.id,'helperId',i.helper_id,'helperName',ip.display_name,
-    'helperProgram',idt.details->>'program','helperFaculty',idt.details->>'faculty',
+    'helperProgram',idt.details->>'program','helperFaculty',idt.details->>'faculty','helperUniversity',idt.details->>'university',
     'position',i.position,'status',${shownStatus},'respondBy',i.respond_by) order by i.position)
   from loopswap.quick_help_invitations i
   join loopswap.profiles ip on ip.workspace_id=i.workspace_id and ip.user_id=i.helper_id

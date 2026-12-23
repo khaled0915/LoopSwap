@@ -11,7 +11,7 @@ const filters = ['All',...kinds] as const
 
 function SwapDetails({ intent }: { intent: Intent }) {
   return <>
-    <div className="card-head"><AuthorLine name={intent.userName} program={intent.userProgram} faculty={intent.userFaculty} />
+    <div className="card-head"><AuthorLine name={intent.userName} program={intent.userProgram} faculty={intent.userFaculty} university={intent.userUniversity} />
       <span className="tag">{swapKindLabel(intent.kind)}</span></div>
     <div className="skill-chips">
       {(intent.offerSkills ?? [intent.offerSkill]).map(skill => <span className="teach-chip" key={skill}>Teaches: {skillLabel(skill)}</span>)}
@@ -71,10 +71,10 @@ export function Explore({ demo, profile, draft, prefill, item }: {
         </button>)}
       </div>
     </>}
-    {cards.map(({ intent, draft: proposed }) => <article className="surface opportunity-card" key={intent.id}>
+    <div className="card-grid">{cards.map(({ intent, draft: proposed }) => <article className="surface opportunity-card" key={intent.id}>
       <SwapDetails intent={intent} />
       <button className="action" onClick={() => prefill(proposed)}>Send swap request</button>
-    </article>)}
+    </article>)}</div>
     {!cards.length && <section className="surface"><h2>{item ? 'This swap is no longer open' : filter === 'All' ? 'No open swaps' : 'No matches for this filter'}</h2>
       {!item && (filter === 'All' ? <a className="action" href={createLink('exchange')}>Post a swap request</a>
         : <button className="secondary" onClick={() => setFilter('All')}>Show all requests</button>)}

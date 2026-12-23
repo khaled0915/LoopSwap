@@ -70,7 +70,7 @@ function ReplyCard({ reply, thread, connection }: { reply: CommunityReply; threa
   const open = isOpenPost(thread.status)
   const canAccept = thread.own && thread.type === 'question' && open && !reply.own && !thread.replies.some(item => item.accepted)
   return <article className={'surface reply-card' + (reply.accepted ? ' accepted-reply' : '')}>
-    <div className="card-head"><AuthorLine name={reply.authorName} program={reply.authorProgram} faculty={reply.authorFaculty} />
+    <div className="card-head"><AuthorLine name={reply.authorName} program={reply.authorProgram} faculty={reply.authorFaculty} university={reply.authorUniversity} />
       {reply.accepted && <span className="tag status-resolved accepted-pill"><Check size={12} /> Accepted</span>}</div>
     <p className="community-text">{reply.text}</p>
     <p className="meta">{timeAgo(reply.createdAt)}</p>
@@ -110,7 +110,7 @@ export function CommunityThread({ thread, connection, fillHelp }: {
         <span className={'tag community-tag status-' + thread.status}>{thread.status}</span>
       </div>
       <h2>{thread.title}</h2>
-      <AuthorLine name={thread.authorName} program={thread.authorProgram} faculty={thread.authorFaculty} />
+      <AuthorLine name={thread.authorName} program={thread.authorProgram} faculty={thread.authorFaculty} university={thread.authorUniversity} />
       <p className="meta">{thread.type}{thread.courseName ? ' · ' + thread.courseName : ''}</p>
       <p className="meta">{timeAgo(thread.createdAt)}{thread.edited ? ' · edited' : ''} · {thread.replyCount} replies</p>
       <p className="community-text">{thread.description}</p>

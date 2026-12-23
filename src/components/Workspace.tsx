@@ -34,9 +34,9 @@ import { AssistantWidget, type AssistantConnection } from './AssistantWidget'
 const labels = { home: 'Home', explore: 'Explore', create: 'Create', activity: 'Activity', profile: 'Profile',
   engine: 'Engine & Demo', attention: 'Needs attention', leaderboard: 'Leaderboard' } as const
 
-export function Workspace({ demo, profile, identity, help, helpActor, communityToken, projects, assistant, modeActions, profileActions, resetHelp, studentVerified = false, saveProfile }: {
+export function Workspace({ demo, profile, identity, help, helpActor, communityToken, projects, assistant, modeActions, profileActions, resetHelp, aiubEmailConfirmed = false, saveProfile }: {
   demo: Demo; profile: Student; identity: ReactNode; help: QuickHelpConnection & { demoState?: DemoQuickHelpState }; helpActor: string; communityToken?: string; projects: ProjectsConnection & { demoState?: unknown }; assistant: AssistantConnection; modeActions?: ReactNode;
-  profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; studentVerified?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
+  profileActions?: ReactNode; resetHelp?: () => Promise<boolean>; aiubEmailConfirmed?: boolean; saveProfile?: (change: ProfileUpdate) => Promise<boolean>
 }) {
   const { route,hash } = useRoute()
   const scope = demo.guest ? 'guest.' + helpActor : (demo.canRunDemo ? 'showcase.' : 'campus.') + profile.id
@@ -201,7 +201,7 @@ export function Workspace({ demo, profile, identity, help, helpActor, communityT
         requests={help.snapshot?.requests ?? []} demoHelp={demo.guest && help.demoState ? help.demoState.requests.flatMap(request =>
           request.session?.status === 'resolved' && request.claim?.status === 'accepted'
             ? [{ helperName: request.claim.helperName, claimId: request.claim.id }] : []) : undefined} />}
-      {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} studentVerified={studentVerified}
+      {page === 'profile' && <StudentProfile profile={profile} guest={demo.guest} showcase={demo.canRunDemo} aiubEmailConfirmed={aiubEmailConfirmed}
         counts={counts} helpReady={help.ready} availability={help.snapshot?.availability ?? []} save={saveProfile}
         writable={demo.writable} actions={profileActions}
         projectsJoined={(projects.snapshot?.projects ?? []).filter(view => view.member).length} />}

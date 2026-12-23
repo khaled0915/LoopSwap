@@ -48,7 +48,7 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Copilot API with PostgreSQL', () => {
       if (url.pathname !== '/auth/v1/user' || !token || ![...profiles,noProfile].includes(token)) {
         return Response.json({ message: 'Invalid session' },{ status: 401 })
       }
-      return Response.json({ id: token, aud: 'authenticated', user_metadata: {} })
+      return Response.json({ id: token, aud: 'authenticated', email_confirmed_at: '2026-01-01T00:00:00Z', user_metadata: {} })
     })
     for (const [index, userId] of profiles.entries()) {
       await db.query('insert into auth.users(id,email) values ($1,$2)', [userId,userId + '@campus.example'])

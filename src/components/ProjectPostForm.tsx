@@ -44,14 +44,14 @@ export function ProjectPostForm({ connection, posted }: {
 
   return <form className="surface project-form" onSubmit={submit}>
     <h2>Recruit your team</h2>
-    <p className="meta">Publish a project, research idea, competition or startup concept and find AIUB teammates.</p>
+    <p className="meta">Publish a project, research idea, competition or startup concept and find teammates.</p>
     <div className="form-section-head">
       <span className="form-section-num" aria-hidden="true">1</span>
       <h3>The idea</h3><span className="form-section-step">Step 1 of 3</span>
     </div>
     <label>Project title<input required minLength={projectLimits.title[0]} maxLength={projectLimits.title[1]}
       value={draft.title} onChange={e => set({ title: e.target.value })}
-      placeholder="AIUB Hackathon: campus navigation assistant" /></label>
+      placeholder="Hackathon: campus navigation assistant" /></label>
     <label>Category<select value={draft.category} onChange={e => set({ category: e.target.value as ProjectDraft['category'] })}>
       {projectCategories.map(category => <option key={category}>{category}</option>)}
     </select></label>
@@ -94,6 +94,6 @@ export function ProjectPostForm({ connection, posted }: {
     </fieldset>
     <button className="action project-publish" disabled={!valid || !connection.writable || submitting}>
       {submitting ? 'Publishing…' : 'Publish project'}</button>
-    <p className="meta project-publish-note">Visible to all AIUB students</p>
+    <p className="meta project-publish-note">Visible to every signed-in student</p>
   </form>
 }

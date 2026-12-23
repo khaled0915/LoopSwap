@@ -63,7 +63,7 @@ describe('guest Community Board', () => {
     expect(screen.getByRole('region',{ name:'Community post preview' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{ name:'Post question' }))
     await screen.findByRole('button',{ name:'Get Direct Help' })
-    expect(screen.getByText('CSE · Faculty of Science and Technology')).toBeTruthy()
+    expect(screen.getByText('CSE · Faculty of Science and Technology · AIUB (self-declared)')).toBeTruthy()
     const threadHash = location.hash
     expect(threadHash).toMatch(/^#explore\/community\//)
     expect(screen.getByText('unresolved')).toBeTruthy()
@@ -98,7 +98,7 @@ describe('guest Community Board', () => {
     fireEvent.change(await screen.findByLabelText('Write a reply'),{ target:{ value:'Start with INNER JOIN and compare the keys in each table.' } })
     fireEvent.click(screen.getByRole('button',{ name:'Post reply' }))
     await screen.findByText('Start with INNER JOIN and compare the keys in each table.')
-    expect(screen.getByText('BBA · Faculty of Business Administration')).toBeTruthy()
+    expect(screen.getByText('BBA · Faculty of Business Administration · AIUB (self-declared)')).toBeTruthy()
 
     actAs('Khaled')
     fireEvent.click(await screen.findByRole('button',{ name:'Accept reply' }))

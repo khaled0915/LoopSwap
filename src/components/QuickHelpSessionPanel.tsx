@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { displayIdentity } from '../lib/authorIdentity'
+import { displayIdentity, shortIdentityLine } from '../lib/authorIdentity'
 import { formatDhaka, toDhakaInput } from '../lib/dhakaTime'
 import type { QuickHelpEvent, QuickHelpPastSession, QuickHelpRequestView, QuickHelpSession } from '../lib/quickHelpContract'
 import type { QuickHelpConnection } from '../lib/useQuickHelp'
@@ -57,7 +57,7 @@ export function QuickHelpArchive({ record, requesterId, requesterName }: {
 }) {
   const { session, helperName } = record
   return <details className="coordination-panel">
-    <summary>{quickHelpSessionLabels[session.status]} session with {helperName} · {displayIdentity(helperName,record.helperProgram,record.helperFaculty).program ?? 'AIUB student'}</summary>
+    <summary>{quickHelpSessionLabels[session.status]} session with {helperName} · {shortIdentityLine(displayIdentity(helperName,record.helperProgram,record.helperFaculty,record.helperUniversity))}</summary>
     {session.meetup && <MeetupTime meetup={session.meetup} memberCount={2} />}
     <ChatPanel title="Previous session chat" messages={session.messages} writable={false}
       name={id => id === requesterId ? requesterName : helperName} />

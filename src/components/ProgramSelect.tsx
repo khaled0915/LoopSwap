@@ -42,7 +42,7 @@ export function ProgramSelect({ value, onChange, disabled, required }: {
 
   let optionIndex = -1
   return <div className="program-select">
-    <span className="program-select-label">Faculty / Academic Program{required ? ' (required)' : ' (optional)'}</span>
+    <span className="program-select-label">AIUB faculty and program{required ? ' (required)' : ' (optional)'}</span>
     <div className="program-select-row">
       <button type="button" className="program-select-trigger" disabled={disabled} aria-haspopup="dialog"
         aria-expanded={open} onClick={() => setOpen(true)}>

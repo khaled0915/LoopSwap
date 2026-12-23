@@ -2,25 +2,21 @@ import { useState, type ReactNode } from 'react'
 import { CalendarClock, Pencil } from 'lucide-react'
 import { formatDhaka } from '../lib/dhakaTime'
 import { exploreLink } from '../lib/navigation'
-import { emptyProfileDetails, initials, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
-import { ProgramSelect } from './ProgramSelect'
+import { emptyProfileDetails, initials, meetingPreferences, type ProfileUpdate, type StudentProfile as Student } from '../lib/profileDetails'
+import { declaredUniversity, selfDeclaredUniversity } from '../lib/universities'
+import { ProfileForm } from './ProfileForm'
 import type { QuickHelpAvailability } from '../lib/quickHelpContract'
 import type { activityCounts } from '../lib/studentActivity'
 import { skillLabel } from '../lib/skillExchange'
 
-const listFields = [
-  ['teachSkills','Skills I can teach'], ['learnSkills','Skills I want to learn'],
-  ['courses','My courses'], ['helpTopics','Subjects I can help with'],
-] as const
-const preferences = { either: 'Online or on campus', campus: 'On campus', online: 'Online' } as const
-
-export function StudentProfile({ profile, guest, showcase, studentVerified, counts, helpReady, availability, save, writable, actions, projectsJoined = 0 }: {
-  profile: Student; guest: boolean; showcase: boolean; studentVerified: boolean; counts: ReturnType<typeof activityCounts>;
+export function StudentProfile({ profile, guest, showcase, aiubEmailConfirmed, counts, helpReady, availability, save, writable, actions, projectsJoined = 0 }: {
+  profile: Student; guest: boolean; showcase: boolean; aiubEmailConfirmed: boolean; counts: ReturnType<typeof activityCounts>;
   helpReady: boolean; availability: QuickHelpAvailability[]; save?: (change: ProfileUpdate) => Promise<boolean>; writable: boolean;
   actions: ReactNode; projectsJoined?: number
 }) {
   const [editing,setEditing] = useState(false)
   const details = profile.details ?? emptyProfileDetails
+  const university = declaredUniversity(details.university,details.program)
   return <>
     <section className="surface profile-card">
       {editing && save ? <ProfileForm profile={profile} save={save} writable={writable} fixedName={showcase} close={() => setEditing(false)} /> : <>
@@ -29,12 +25,13 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
           <div className="profile-hero-text">
             <h2>{profile.name}</h2>
             <p className="profile-program">{details.program || 'Program not added'}{details.faculty ? ' · ' + details.faculty : ''}</p>
+            {!guest && <p className="meta">{university ? selfDeclaredUniversity(university) : 'University not added'}</p>}
             <p className="meta">{guest ? 'Demo persona' : showcase ? 'Showcase sandbox' : 'Campus Skill Exchange'}</p>
           </div>
           {save && <button className="profile-edit" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true" />Edit profile</button>}
         </div>
-        {!guest && <p className="meta">{showcase ? 'Showcase demo account'
-          : studentVerified ? 'AIUB student email verified' : 'AIUB student email unverified'}</p>}
+        {showcase && !guest && <p className="meta">Showcase demo account</p>}
+        {aiubEmailConfirmed && !showcase && <p className="meta">AIUB email confirmed</p>}
         <div className="profile-stats" aria-label="Learning record summary">
           <span><strong>{counts.swaps}</strong>swaps completed</span>
           <span><strong>{helpReady ? counts.provided : '—'}</strong>students helped</span>
@@ -47,7 +44,7 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
             {save && <button className="profile-chip-add" onClick={() => setEditing(true)}>Add</button>}
           </div>
           {!details.teachSkills.length && <p className="meta">Not added yet</p>}
-          <p className="profile-skill-note">These power your swap matches and helper ranking</p>
+          <p className="profile-skill-note">Used for swap suggestions, and shown with your help offers and project applications</p>
           <h3>Skills you want to learn</h3>
           <div className="profile-chip-row learn">
             {details.learnSkills.map(skill => <span key={skill}>{skill}</span>)}
@@ -60,14 +57,15 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
           <span>{details.availability || 'Availability not added'}</span>
           {save && <button className="profile-inline-edit" aria-label="Edit availability" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true" /></button>}
         </div>
-        <p className="profile-skill-note">Helpers and teammates see this before inviting you</p>
+        <p className="profile-skill-note">Only you can see this</p>
         <details className="profile-more">
           <summary>More profile details</summary>
           <dl className="profile-details">
             {details.studentId && <><dt>Student ID</dt><dd>{details.studentId}</dd></>}
-            <dt>Academic program</dt><dd>{details.program || 'Not added'}</dd>
-            <dt>Faculty</dt><dd>{details.faculty || 'Not added'}</dd>
-            <dt>Meeting preference</dt><dd>{preferences[details.meetingPreference]}</dd>
+            <dt>University</dt><dd>{university ? selfDeclaredUniversity(university) : 'Not added'}</dd>
+            <dt>Program</dt><dd>{details.program || 'Not added'}</dd>
+            {details.faculty && <><dt>Faculty</dt><dd>{details.faculty}</dd></>}
+            <dt>Meeting preference</dt><dd>{meetingPreferences[details.meetingPreference]}</dd>
             <dt>My courses</dt><dd>{details.courses.join(', ') || 'Not added'}</dd>
             <dt>Subjects I can help with</dt><dd>{details.helpTopics.join(', ') || 'Not added'}</dd>
           </dl>
@@ -77,7 +75,7 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
     <section className="surface"><h2>Helper availability</h2>
       {availability.length ? <ul className="help-list">{availability.map(slot => <li key={slot.topic + ':' + slot.meetingMode}>
         <strong>{skillLabel(slot.topic)}{slot.courseCode && ' · ' + slot.courseCode}</strong>
-        <p className="meta">{preferences[slot.meetingMode]} · {formatDhaka(slot.availableFrom)} – {formatDhaka(slot.availableUntil)} Dhaka time</p>
+        <p className="meta">{meetingPreferences[slot.meetingMode]} · {formatDhaka(slot.availableFrom)} – {formatDhaka(slot.availableUntil)} Dhaka time</p>
       </li>)}</ul> : <p>{helpReady ? 'No active helper availability.' : 'Helper availability is loading or unavailable.'}</p>}
       <a className="secondary panel-link" href={exploreLink('quick-help')}>Manage helper availability</a>
     </section>
@@ -93,45 +91,4 @@ export function StudentProfile({ profile, guest, showcase, studentVerified, coun
       {actions}
     </section>
   </>
-}
-
-function ProfileForm({ profile, save, writable, fixedName, close }: {
-  profile: Student; save: (change: ProfileUpdate) => Promise<boolean>; writable: boolean; fixedName: boolean; close: () => void
-}) {
-  const details = profile.details ?? emptyProfileDetails
-  const [program, setProgram] = useState(details.program)
-  const [programError, setProgramError] = useState('')
-  return <form className="profile-form" onSubmit={async e => {
-    e.preventDefault()
-    if (!program) {
-      setProgramError('Choose your faculty and academic program.')
-      return
-    }
-    const data = new FormData(e.currentTarget)
-    const field = (key: string) => String(data.get(key) ?? '').trim()
-    const tags = (key: string) => field(key).split(',').map(value => value.trim()).filter(Boolean)
-    const meeting = field('meetingPreference')
-    if (await save({ type: 'updateProfile', name: field('name'), details: {
-      studentId: field('studentId'), department: '', faculty: '', program, availability: field('availability'),
-      teachSkills: tags('teachSkills'), learnSkills: tags('learnSkills'), courses: tags('courses'), helpTopics: tags('helpTopics'),
-      meetingPreference: meeting === 'campus' || meeting === 'online' ? meeting : 'either',
-      showOnLeaderboard: data.get('showOnLeaderboard') === 'on',
-    } })) close()
-  }}>
-    <label>Display name<input name="name" required minLength={2} maxLength={40} readOnly={fixedName} defaultValue={profile.name} /></label>
-    <label>Student ID (optional)<input name="studentId" maxLength={32} defaultValue={details.studentId} /></label>
-    <ProgramSelect value={program} required disabled={!writable}
-      onChange={entry => { setProgram(entry?.name ?? ''); setProgramError('') }} />
-    {programError && <p role="alert">{programError}</p>}
-    <p className="meta">Separate skills, courses, and subjects with commas. Use up to 12 entries in each list.</p>
-    {listFields.map(([key,label]) => <label key={key}>{label}<input name={key} maxLength={600} defaultValue={details[key].join(', ')} /></label>)}
-    <label>Availability preference<input name="availability" maxLength={120} defaultValue={details.availability} /></label>
-    <label className="checkline"><input name="showOnLeaderboard" type="checkbox" defaultChecked={details.showOnLeaderboard !== false} />
-      Show my name on the leaderboard</label>
-    <label>Meeting preference<select name="meetingPreference" defaultValue={details.meetingPreference}>
-      {Object.entries(preferences).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-    </select></label>
-    <button className="action" disabled={!writable}>Save profile</button>
-    <button type="button" className="secondary" onClick={close}>Cancel editing</button>
-  </form>
 }

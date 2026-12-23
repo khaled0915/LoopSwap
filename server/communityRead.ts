@@ -1,9 +1,8 @@
 import type { IncomingMessage } from 'node:http'
-import type { User } from '@supabase/supabase-js'
 import type { PoolClient } from 'pg'
 import { communityLimits, communityStatus, type CommunityPostSummary, type CommunityReply,
   type CommunitySnapshot } from '../src/lib/communityContract.js'
-import { requireCommunityActor } from './communityAccess.js'
+import { requireActor } from './exchangeAccess.js'
 import { id } from './exchangeInput.js'
 
 type PostRow = Omit<CommunityPostSummary, 'status' | 'createdAt' | 'lastActivityAt'> & {
@@ -16,6 +15,7 @@ const summaryColumns = `
   p.id, p.post_type type, p.title, left(p.description,${communityLimits.excerpt}) excerpt,
   p.category, p.course_name "courseName", p.course_code "courseCode", profile.display_name "authorName",
   author_details.details->>'program' "authorProgram", author_details.details->>'faculty' "authorFaculty",
+  author_details.details->>'university' "authorUniversity",
   p.closed_at is not null closed, p.edited_at is not null edited, p.author_id=$2 own,
   p.created_at "createdAt", coalesce(greatest(p.created_at, replies.latest),p.created_at) "lastActivityAt",
   replies.total "replyCount", coalesce(replies.mine,false) replied,
@@ -41,8 +41,8 @@ function format(row: PostRow): CommunityPostSummary {
     createdAt: createdAt.toISOString(), lastActivityAt: lastActivityAt.toISOString() }
 }
 
-export async function readCommunity(db: PoolClient, userId: string, request: IncomingMessage, user: User): Promise<CommunitySnapshot> {
-  const { workspace } = await requireCommunityActor(db,userId,user)
+export async function readCommunity(db: PoolClient, userId: string, request: IncomingMessage): Promise<CommunitySnapshot> {
+  const { workspace } = await requireActor(db,userId)
   const search = new URLSearchParams(request.url?.split('?')[1])
   const target = search.get('post')
   if (target !== null) {
@@ -59,6 +59,7 @@ export async function readCommunity(db: PoolClient, userId: string, request: Inc
     const { rows } = await db.query<ReplyRow>(`
       select r.id, profile.display_name "authorName", r.body text, r.created_at "createdAt",
         author_details.details->>'program' "authorProgram", author_details.details->>'faculty' "authorFaculty",
+  author_details.details->>'university' "authorUniversity",
         r.author_id=$2 own, coalesce(r.id=p.accepted_reply_id,false) accepted,
         helpful.total "helpfulCount", coalesce(helpful.mine,false) "viewerHelpful"
       from loopswap.community_replies r

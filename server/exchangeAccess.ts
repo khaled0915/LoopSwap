@@ -13,6 +13,12 @@ export async function findActor(db: PoolClient, userId: string) {
   return rows[0]
 }
 
+export async function requireActor(db: PoolClient, userId: string) {
+  const actor = await findActor(db,userId)
+  if (!actor) throw new ApiError(403,'Set your display name first.')
+  return actor
+}
+
 export async function recordRequest(db: PoolClient, userId: string, requestId: string, command: object) {
   const fingerprint = createHash('sha256').update(JSON.stringify(command)).digest('hex')
   const { rowCount } = await db.query(`

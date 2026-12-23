@@ -24,7 +24,7 @@ export type QuickHelpDraft = QuickHelpAvailability & {
   maxBudgetBdt: number | null
 }
 
-export type HelperRecommendation = { id: string; name: string; program?: string | null; faculty?: string | null;
+export type HelperRecommendation = { id: string; name: string; program?: string | null; faculty?: string | null; university?: string | null;
   reasons: string[]; helpMode: HelperMode; defaultRateBdt: number | null; semantic: boolean;
   explanation: string | null; tier: 'best' | 'related' }
 
@@ -33,7 +33,7 @@ export type HelperRecommendation = { id: string; name: string; program?: string 
 export type InvitationStatus = 'queued' | 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled'
 export type InvitationWindow = 15 | 30 | 60
 export type QuickHelpInvitation = { id: string; helperId: string; helperName: string; helperProgram?: string | null;
-  helperFaculty?: string | null; position: number; status: InvitationStatus; respondBy: string }
+  helperFaculty?: string | null; helperUniversity?: string | null; position: number; status: InvitationStatus; respondBy: string }
 
 type SessionTarget = { helpRequestId: string; claimId: string }
 
@@ -75,7 +75,7 @@ export type QuickHelpSession = {
 }
 
 export type QuickHelpPastSession = { claimId: string; helperName: string; helperProgram?: string | null;
-  helperFaculty?: string | null; session: QuickHelpSession }
+  helperFaculty?: string | null; helperUniversity?: string | null; session: QuickHelpSession }
 
 export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   id: string
@@ -83,6 +83,7 @@ export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   requesterName: string
   requesterProgram?: string | null
   requesterFaculty?: string | null
+  requesterUniversity?: string | null
   description: string | null
   status: 'open' | 'claimed' | 'accepted' | 'expired' | 'resolved' | 'cancelled'
   canClaim: boolean
@@ -91,7 +92,7 @@ export type QuickHelpRequestView = Omit<QuickHelpDraft, 'description'> & {
   compensation: CompensationPreference
   maxBudgetBdt: number | null
   claim: { id: string; helperId: string; helperName: string; helperProgram?: string | null;
-    helperFaculty?: string | null; status: 'pending' | 'accepted';
+    helperFaculty?: string | null; helperUniversity?: string | null; status: 'pending' | 'accepted';
     proposedFeeBdt: number | null; agreedFeeBdt: number | null; feeAgreedAt: string | null;
     feeRevisionBdt: number | null; feeRevisionBy: string | null } | null
   recommendations: HelperRecommendation[]
@@ -116,6 +117,7 @@ export type QuickHelpOffer = {
   studentName: string
   studentProgram: string | null
   studentFaculty: string | null
+  studentUniversity?: string | null
   studentSkills: string[]
   proposedFeeBdt: number | null
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
@@ -143,12 +145,12 @@ export type QuickHelpSnapshot = {
 }
 
 export type QuickHelpSummary = Pick<QuickHelpRequestView, 'id' | 'title' | 'requesterName' | 'requesterProgram' |
-  'requesterFaculty' | 'topic' | 'courseCode' | 'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' |
+  'requesterFaculty' | 'requesterUniversity' | 'topic' | 'courseCode' | 'urgency' | 'durationMins' | 'meetingMode' | 'availableFrom' |
   'availableUntil' | 'canClaim' | 'compensation' | 'maxBudgetBdt' | 'invitation' | 'canOffer' | 'myOffer'>
 
-export function quickHelpSummary({ id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode,
+export function quickHelpSummary({ id, title, requesterName, requesterProgram, requesterFaculty, requesterUniversity, topic, courseCode,
   urgency, durationMins, meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation,
   canOffer, myOffer }: QuickHelpSummary): QuickHelpSummary {
-  return { id, title, requesterName, requesterProgram, requesterFaculty, topic, courseCode, urgency, durationMins,
+  return { id, title, requesterName, requesterProgram, requesterFaculty, requesterUniversity, topic, courseCode, urgency, durationMins,
     meetingMode, availableFrom, availableUntil, canClaim, compensation, maxBudgetBdt, invitation, canOffer, myOffer }
 }

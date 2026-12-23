@@ -17,7 +17,7 @@ export function swapKindLabel(kind: typeof kinds[number]) {
   return kind === 'Micro-Help' ? 'Short swap' : kind
 }
 export type Intent = SwapIntent & { campusSpot: string; kind: typeof kinds[number];
-  userProgram?: string | null; userFaculty?: string | null;
+  userProgram?: string | null; userFaculty?: string | null; userUniversity?: string | null;
   // Present only while posting: the open intent this direct swap request answers.
   // Never persisted — the ring created from it is the durable record.
   targetIntentId?: string;

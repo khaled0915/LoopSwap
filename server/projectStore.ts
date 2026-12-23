@@ -13,13 +13,13 @@ type PostRow = {
   objectives: string; required_skills: string[]; desired_roles: string[]; max_team_size: number
   duration: string; availability: string; collaboration: ProjectView['collaboration']
   status: ProjectView['status']; ai_analysis: ProjectAnalysis | null; created_at: Date
-  owner_name: string; owner_program: string | null; owner_faculty: string | null
+  owner_name: string; owner_program: string | null; owner_faculty: string | null; owner_university: string | null
 }
 type ApplicationRow = {
   project_id: string; applicant_id: string; skills: string[]; contribution: string; experience: string
   availability: string; motivation: string; status: ApplicationView['status']; compatibility: Compatibility | null
   created_at: Date; responded_at: Date | null; applicant_name: string; applicant_program: string | null
-  applicant_faculty: string | null; profile_skills: string[] | null
+  applicant_faculty: string | null; applicant_university: string | null; profile_skills: string[] | null
 }
 
 async function requireProfile(db: PoolClient, userId: string) {
@@ -31,7 +31,8 @@ async function requireProfile(db: PoolClient, userId: string) {
 const postColumns = `
   select p.id, p.owner_id, p.title, p.description, p.category, p.objectives, p.required_skills, p.desired_roles,
     p.max_team_size, p.duration, p.availability, p.collaboration, p.status, p.ai_analysis, p.created_at,
-    o.display_name owner_name, od.details->>'program' owner_program, od.details->>'faculty' owner_faculty
+    o.display_name owner_name, od.details->>'program' owner_program, od.details->>'faculty' owner_faculty,
+    od.details->>'university' owner_university
   from loopswap.project_posts p
   join loopswap.profiles o on o.workspace_id=p.workspace_id and o.user_id=p.owner_id
   left join loopswap.student_profile_details od on od.workspace_id=p.workspace_id and od.user_id=p.owner_id`
@@ -64,6 +65,7 @@ async function readProjects(db: PoolClient, workspace: Workspace, userId: string
     select a.project_id, a.applicant_id, a.skills, a.contribution, a.experience, a.availability, a.motivation,
       a.status, a.compatibility, a.created_at, a.responded_at,
       ap.display_name applicant_name, ad.details->>'program' applicant_program, ad.details->>'faculty' applicant_faculty,
+      ad.details->>'university' applicant_university,
       case when ad.details ? 'teachSkills' then (select array_agg(value) from jsonb_array_elements_text(ad.details->'teachSkills') value) end profile_skills
     from loopswap.project_applications a
     join loopswap.profiles ap on ap.workspace_id=a.workspace_id and ap.user_id=a.applicant_id
@@ -101,10 +103,10 @@ async function readProjects(db: PoolClient, workspace: Workspace, userId: string
     const accepted = rows.filter(row => row.status === 'accepted')
     const own = post.owner_id === userId
     const members: TeamMember[] = [
-      { id: post.owner_id, name: post.owner_name, program: post.owner_program, faculty: post.owner_faculty,
+      { id: post.owner_id, name: post.owner_name, program: post.owner_program, faculty: post.owner_faculty, university: post.owner_university,
         skills: [], owner: true, joinedAt: post.created_at.toISOString() },
       ...accepted.map(row => ({ id: row.applicant_id, name: row.applicant_name, program: row.applicant_program,
-        faculty: row.applicant_faculty, skills: row.profile_skills ?? [], owner: false,
+        faculty: row.applicant_faculty, university: row.applicant_university, skills: row.profile_skills ?? [], owner: false,
         joinedAt: (row.responded_at ?? row.created_at).toISOString() })),
     ]
     const mine = rows.find(row => row.applicant_id === userId) ?? null
@@ -117,11 +119,11 @@ async function readProjects(db: PoolClient, workspace: Workspace, userId: string
       requiredSkills: post.required_skills, desiredRoles: post.desired_roles, maxTeamSize: post.max_team_size,
       duration: post.duration, availability: post.availability, collaboration: post.collaboration,
       id: post.id, ownerId: post.owner_id, ownerName: post.owner_name, ownerProgram: post.owner_program,
-      ownerFaculty: post.owner_faculty, ownerSkills: [],
+      ownerFaculty: post.owner_faculty, ownerUniversity: post.owner_university, ownerSkills: [],
       status: post.status, members, openSeats: post.max_team_size - members.length,
       applications: own ? rows.map(row => ({
         applicantId: row.applicant_id, applicantName: row.applicant_name, applicantProgram: row.applicant_program,
-        applicantFaculty: row.applicant_faculty, profileSkills: row.profile_skills ?? [],
+        applicantFaculty: row.applicant_faculty, applicantUniversity: row.applicant_university, profileSkills: row.profile_skills ?? [],
         skills: row.skills, contribution: row.contribution, experience: row.experience, availability: row.availability,
         motivation: row.motivation, status: row.status, compatibility: row.compatibility, createdAt: row.created_at.toISOString(),
       })) : [],

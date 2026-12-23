@@ -117,11 +117,11 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Community Board API with PostgreSQL',
   })
   const replyText = 'The join repeats rows because the child table has multiple matching keys.'
 
-  it('validates verified identity, input and workspace isolation', async () => {
+  it('validates confirmed identity, input and workspace isolation', async () => {
     expect(await send()).toHaveProperty('status',401)
     expect(await send(uuid())).toHaveProperty('status',401)
     expect(await send(noProfile)).toHaveProperty('status',403)
-    expect(await send(outsider)).toHaveProperty('status',403)
+    expect(await send(outsider)).toHaveProperty('status',200)
     expect(await send(unconfirmed)).toHaveProperty('status',403)
 
     for (const post of [

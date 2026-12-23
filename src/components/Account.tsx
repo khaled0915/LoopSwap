@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { isStudentEmail, normalizeEmail } from '../lib/studentEmail'
+import { normalizeEmail } from '../lib/studentEmail'
 import { accountClient } from '../lib/supabase'
 
 type View = 'signin' | 'signup' | 'forgot' | 'confirm'
 
-export function Account({ demo }: { demo: () => void; practice: () => void }) {
+export function Account({ demo }: { demo: () => void }) {
   const [view, setView] = useState<View>('signin')
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
@@ -26,7 +26,7 @@ export function Account({ demo }: { demo: () => void; practice: () => void }) {
       <div className="auth-glow one" aria-hidden="true" /><div className="auth-glow two" aria-hidden="true" />
       <div className="auth-brand">
         <span className="auth-brand-tile" aria-hidden="true">∞</span>
-        <span><strong>LoopSwap</strong><small>AIUB Campus</small></span>
+        <span><strong>LoopSwap</strong><small>AIUB</small></span>
       </div>
       <p className="auth-headline">Swap skills.<br />Get unstuck.<br />Build together.</p>
       <div className="auth-ring" aria-hidden="true">
@@ -58,14 +58,13 @@ export function Account({ demo }: { demo: () => void; practice: () => void }) {
             if (error) throw error
             setNotice('If an account exists, check your email for a password reset link.')
           } else if (view === 'signup') {
-            if (!isStudentEmail(email)) throw new Error('Use your @student.aiub.edu Outlook email to create an account.')
             const { data, error } = await accountClient.auth.signUp({
               email: normalizeEmail(email), password, options: { data: { display_name: name.trim() } },
             })
             if (error) throw error
             if (!data.session) {
               show('confirm')
-              setNotice('Open your student Outlook inbox and enter the one-time code here.')
+              setNotice('Check your email and enter the one-time code here.')
             }
           } else if (view === 'confirm') {
             const { error } = await accountClient.auth.verifyOtp({ email: normalizeEmail(email), token: code.trim(), type: 'email' })
@@ -80,8 +79,8 @@ export function Account({ demo }: { demo: () => void; practice: () => void }) {
       }}>
       {view === 'signup' && <label>Display name<input value={name} minLength={2} maxLength={40} required
         autoComplete="nickname" onChange={e=>setName(e.target.value)} /></label>}
-      <label>{view === 'signup' ? 'AIUB student email' : 'Email'}<input type="email"
-        placeholder={view === 'signup' ? '22-49122-3@student.aiub.edu' : view === 'signin' ? 'khaled@loopswap.example' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
+      <label>Email<input type="email"
+        placeholder={view === 'signin' ? 'khaled@loopswap.example' : view === 'signup' ? 'you@example.com' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
       {(view === 'signin' || view === 'signup') && <label>Password<input type="password" placeholder={view === 'signin' ? 'khaled1234' : undefined} value={password} required minLength={view === 'signup' ? 8 : undefined}
         autoComplete={view === 'signup' ? 'new-password' : 'current-password'} onChange={e=>setPassword(e.target.value)} /></label>}
       {view === 'confirm' && <label>Sign-up code<input inputMode="numeric" autoComplete="one-time-code" required

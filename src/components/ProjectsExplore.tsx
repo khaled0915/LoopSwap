@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { projectCategories, type ProjectView } from '../lib/projectContract'
+import { displayIdentity, shortIdentityLine } from '../lib/authorIdentity'
 import { exploreLink } from '../lib/navigation'
 import { initials } from '../lib/profileDetails'
 
@@ -26,7 +27,7 @@ export function ProjectCard({ view, activity, actionLabel }: { view: ProjectView
     <p className="project-desc">{view.description}</p>
     <p className="project-owner">
       <span className="mini-avatar" aria-hidden="true">{initials(view.ownerName)}</span>
-      <span>{view.ownerName}{view.ownerProgram ? ' · ' + view.ownerProgram : ''}</span>
+      <span>{view.ownerName} · {shortIdentityLine(displayIdentity(view.ownerName,view.ownerProgram,view.ownerFaculty,view.ownerUniversity))}</span>
     </p>
     <div className="project-skills" aria-label="Required skills">
       {view.requiredSkills.map(skill => <span key={skill}
@@ -76,7 +77,7 @@ export function ExploreProjects({ projects }: { projects: ProjectView[] }) {
       <button aria-pressed={filter === 'fit'} onClick={() => setFilter('fit')}>Matches my skills</button>
       <button aria-pressed={filter === 'seats'} onClick={() => setFilter('seats')}>Has open seats</button>
     </div>
-    {ranked.map(view => <ProjectCard key={view.id} view={view} />)}
+    <div className="card-grid">{ranked.map(view => <ProjectCard key={view.id} view={view} />)}</div>
     {!ranked.length && <section className="surface"><h2>No matching projects</h2>
       <p>Try a different search or filter — or publish your own project and recruit a team.</p></section>}
   </>
