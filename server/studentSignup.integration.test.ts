@@ -27,6 +27,9 @@ describe.skipIf(!adminUrl || !runtimeUrl)('student signup restriction with Postg
   beforeEach(async () => {
     client = await db.connect()
     await client.query('begin')
+    // The skill exchange suite leaves the four showcase accounts behind. Free their addresses inside this
+    // rolled-back transaction, so signing up with one reaches the restriction in any suite order.
+    await client.query("update auth.users set email=id || '@renamed.example' where lower(email) like '%@loopswap.example'")
     await client.query('insert into auth.users(id,email) values ($1,$2)',[legacyUser,'legacy@campus.example'])
     await client.query(script)
     await client.query(script)

@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Build and full test suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Exists only for this job. The API role gets its own generated password below.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: loopswap_integration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d loopswap_integration_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Prepare the test database
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          PGDATABASE: loopswap_integration_test
+        run: |
+          api_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$PGPASSWORD"
+          echo "::add-mask::$api_password"
+
+          # Same order as scripts/setup-local.mjs.
+          base=(schema skill_exchange multi_offer quick_help quick_help_sessions quick_help_relay student_profiles
+            contribution_events community_board community_course_name quick_help_compensation
+            quick_help_availability_depth quick_help_invitations quick_help_notifications quick_help_offers
+            project_partner assistant)
+          # These need real accounts or are applied by their own suites.
+          separate=(student_signup showcase showcase_identity)
+          for file in supabase/*.sql; do
+            name="$(basename "$file" .sql)"
+            if [[ " ${base[*]} ${separate[*]} " != *" $name "* ]]; then
+              echo "::error file=$file::Add this script to the database step in ci.yml."
+              exit 1
+            fi
+          done
+
+          # The parts of Supabase that the scripts and tests rely on.
+          psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create schema auth;
+          create table auth.users (
+            id uuid primary key,
+            email text unique,
+            raw_app_meta_data jsonb not null default '{}'::jsonb
+          );
+          SQL
+          for name in "${base[@]}"; do
+            echo "Applying $name.sql"
+            PGOPTIONS='-c client_min_messages=warning' psql -X -q -v ON_ERROR_STOP=1 -f "supabase/$name.sql"
+          done
+          psql -X -q -v ON_ERROR_STOP=1 <<< "alter role loopswap_api login password '$api_password';"
+
+          {
+            echo "LOOPSWAP_TEST_ADMIN_URL=postgresql://postgres:$PGPASSWORD@127.0.0.1:5432/$PGDATABASE"
+            echo "LOOPSWAP_TEST_RUNTIME_URL=postgresql://loopswap_api:$api_password@127.0.0.1:5432/$PGDATABASE"
+          } >> "$GITHUB_ENV"
+
+      # The PostgreSQL suites share one database, so test files run one at a time.
+      - name: Test
+        run: >-
+          npx vitest run --no-file-parallelism
+          --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/tests.json"
+
+      - name: Check that nothing was skipped
+        run: |
+          node <<'JS'
+          const { readdirSync, readFileSync } = require('node:fs')
+          const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/tests.json', 'utf8'))
+          const results = new Map(report.testResults.map(file => [file.name.split('/').slice(-2).join('/'), file.assertionResults]))
+          const problems = []
+          const suites = readdirSync('server').filter(name => name.endsWith('.integration.test.ts')).map(name => 'server/' + name)
+          if (!suites.length) problems.push('No PostgreSQL suites were found.')
+          for (const suite of suites) {
+            if (!results.get(suite)?.some(test => test.status === 'passed')) problems.push(suite + ' did not run.')
+          }
+          const unfinished = report.numTotalTests - report.numPassedTests
+          if (unfinished) problems.push(unfinished + ' tests did not run or did not pass.')
+          for (const problem of problems) console.log('::error::' + problem)
+          console.log(report.numPassedTests + ' of ' + report.numTotalTests + ' tests passed.')
+          process.exit(problems.length ? 1 : 0)
+          JS
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Production dependencies
+        run: npm audit --omit=dev
+
+      - name: All dependencies (informational)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: npm audit
