@@ -9,6 +9,7 @@ export type AssistantConnection = {
   snapshot?: Pick<AssistantSnapshot,'messages' | 'suggestions' | 'remainingToday'>
   busy: boolean
   writable: boolean
+  error: string
   dispatch: (command: { type: 'send'; body: string }) => Promise<boolean>
 }
 
@@ -66,7 +67,8 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
     const trimmed = body.trim()
     if (!trimmed || connection.busy || !connection.writable) return
     setText('')
-    await connection.dispatch({ type: 'send', body: trimmed })
+    // Give the text back when it was not sent, so sending it again completes the same message.
+    if (!await connection.dispatch({ type: 'send', body: trimmed })) setText(current => current || trimmed)
   }
 
   return <>
@@ -92,6 +94,7 @@ export function AssistantWidget({ connection }: { connection: AssistantConnectio
           </div>}
           {messages.map(message => <Message key={message.id} message={message} />)}
           {connection.busy && <div className="copilot-row"><div className="copilot-bubble thinking">Thinking…</div></div>}
+          {connection.error && <p className="notice" role="alert">{connection.error}</p>}
           <div ref={bottom} />
         </div>
         {messages.length > 0 && !!(connection.snapshot?.suggestions.length) && <div className="copilot-suggest" aria-label="Suggestions">

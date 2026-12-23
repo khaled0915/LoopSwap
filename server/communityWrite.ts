@@ -1,39 +1,25 @@
 import type { PoolClient } from 'pg'
-import { communityLimits, type CommunityPostType } from '../src/lib/communityContract.js'
+import type { CommunityPostType } from '../src/lib/communityContract.js'
 import { communityCommand } from '../src/lib/communityInput.js'
 import { recordRequest, requireActor } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
+import { enforceLimit, lockStudent } from './limits.js'
 
-const usage = {
-  posts: `select count(*)::int total from loopswap.community_posts
-    where workspace_id=$1 and author_id=$2 and created_at > now()-interval '1 hour'`,
-  replies: `select count(*)::int total from loopswap.community_replies
-    where workspace_id=$1 and author_id=$2 and created_at > now()-interval '10 minutes'`,
-  reports: `select count(*)::int total from loopswap.community_reports
-    where workspace_id=$1 and reporter_id=$2 and created_at > now()-interval '1 day'`,
-}
-
-async function limit(db: PoolClient, kind: keyof typeof usage, scope: string[], max: number) {
-  const { rows: [entry] } = await db.query<{ total: number }>(usage[kind],scope)
-  if (entry.total >= max) throw new ApiError(429,`Too many community ${kind}. Try again later.`)
-}
-
-export async function writeCommunity(db: PoolClient, userId: string, requestId: string, input: unknown) {
+export async function writeCommunity(db: PoolClient, userId: string, requestId: string, input: unknown, newAccount: boolean) {
   const { workspace } = await requireActor(db,userId)
   const command = communityCommand(input)
   if (!await recordRequest(db,userId,requestId,{ community: command })) return
   const { postId } = command
   const postKey = [workspace,postId]
-  const actorKey = [workspace,userId]
 
   // Serialize per-student checks before taking any post lock, so concurrent writes cannot bypass quotas.
   if (command.type === 'createPost' || command.type === 'addReply' || command.type === 'reportPost') {
-    await db.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [`community:${workspace}:${userId}`])
+    await lockStudent(db,workspace,userId)
   }
 
   if (command.type === 'createPost') {
     const { type,title,description,category,courseName,courseCode } = command.post
-    await limit(db,'posts',actorKey,communityLimits.postsPerHour)
+    await enforceLimit(db,workspace,userId,'communityPost',newAccount)
     const { rowCount } = await db.query(`
       insert into loopswap.community_posts(workspace_id,id,author_id,post_type,title,description,category,course_name,course_code)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing`,
@@ -89,7 +75,7 @@ export async function writeCommunity(db: PoolClient, userId: string, requestId: 
     }
     case 'addReply': {
       if (post.closed_at) throw new ApiError(409,'This post is no longer open for replies.')
-      await limit(db,'replies',actorKey,communityLimits.repliesPerTenMinutes)
+      await enforceLimit(db,workspace,userId,'communityReply',newAccount)
       const { rowCount } = await db.query(`
         insert into loopswap.community_replies(workspace_id,post_id,id,author_id,body)
         values ($1,$2,$3,$4,$5) on conflict do nothing`, [...postKey,command.replyId,userId,command.text])
@@ -121,7 +107,7 @@ export async function writeCommunity(db: PoolClient, userId: string, requestId: 
       const existing = await db.query(`select 1 from loopswap.community_reports where workspace_id=$1 and post_id=$2 and reporter_id=$3`,
         [...postKey,userId])
       if (existing.rowCount) return
-      await limit(db,'reports',actorKey,communityLimits.reportsPerDay)
+      await enforceLimit(db,workspace,userId,'communityReport',newAccount)
       await db.query(`insert into loopswap.community_reports(workspace_id,post_id,reporter_id,reason)
         values ($1,$2,$3,$4)`, [...postKey,userId,command.reason])
       return

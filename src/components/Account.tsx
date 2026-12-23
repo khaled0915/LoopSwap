@@ -80,8 +80,8 @@ export function Account({ demo }: { demo: () => void }) {
       {view === 'signup' && <label>Display name<input value={name} minLength={2} maxLength={40} required
         autoComplete="nickname" onChange={e=>setName(e.target.value)} /></label>}
       <label>Email<input type="email"
-        placeholder={view === 'signin' ? 'khaled@loopswap.example' : view === 'signup' ? 'you@example.com' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
-      {(view === 'signin' || view === 'signup') && <label>Password<input type="password" placeholder={view === 'signin' ? 'khaled1234' : undefined} value={password} required minLength={view === 'signup' ? 8 : undefined}
+        placeholder={view === 'signin' || view === 'signup' ? 'you@example.com' : undefined} autoCapitalize="none" spellCheck={false} value={email} required autoComplete="email" onChange={e=>setEmail(e.target.value)} /></label>
+      {(view === 'signin' || view === 'signup') && <label>Password<input type="password" value={password} required minLength={view === 'signup' ? 8 : undefined}
         autoComplete={view === 'signup' ? 'new-password' : 'current-password'} onChange={e=>setPassword(e.target.value)} /></label>}
       {view === 'confirm' && <label>Sign-up code<input inputMode="numeric" autoComplete="one-time-code" required
         pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={e=>setCode(e.target.value)} /></label>}

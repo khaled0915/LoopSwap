@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import type { Workspace } from './exchangeAccess.js'
-import { completeJson } from './aiCompletion.js'
+import { completeJson, type AiKeys, type FollowUp } from './aiCompletion.js'
+import { aiItemsPerDay, aiItemsToday } from './limits.js'
 
 // AI Smart Helper Matching — advisory only. Never creates claims, never changes status,
 // never touches fees. All hard eligibility stays in SQL; this module only produces
@@ -56,10 +57,6 @@ export function validateAnalysis(raw: unknown, labels: Map<string, string>): AiA
   }
 }
 
-async function callGemini(apiKey: Parameters<typeof completeJson>[0], prompt: string): Promise<unknown> {
-  return completeJson(apiKey, prompt, 1024)
-}
-
 function buildPrompt(request: { title: string; description: string; topic: string; courseCode: string | null },
   labeled: { label: string; topics: string[]; courseCodes: string[] }[]): string {
   const roster = labeled.map(c =>
@@ -89,21 +86,27 @@ Include every candidate label exactly once.`.slice(0, 6000)
 }
 
 const hasTime = 'q.available_until >= greatest(q.available_from, now()) + make_interval(mins => q.duration_mins)'
+const maxAttempts = 3
 
-export async function ensureAiAnalysis(db: PoolClient, workspace: Workspace, geminiApiKey?: import('./aiCompletion.js').AiKeys | string) {
-  const apiKey = geminiApiKey ?? process.env.GEMINI_API_KEY
-  if (!apiKey) return
-  const { rows: stale } = await db.query<{
-    id: string; title: string; description: string; topic: string; courseCode: string | null
+// Reserves up to two open requests for analysis inside the caller's transaction. The reservation is
+// written to ai_analysis, so parallel writes never analyse the same request twice. The provider runs
+// afterwards, without a connection. A failed or abandoned request is tried again later, three times at most.
+export async function analyzeOpenRequests(db: PoolClient, workspace: Workspace, keys?: AiKeys): Promise<FollowUp | undefined> {
+  if (!keys) return undefined
+  const { rows: open } = await db.query<{
+    id: string; title: string; description: string; topic: string; courseCode: string | null; attempts: number
   }>(`
-    select q.id, q.title, q.description, q.topic, q.course_code "courseCode"
+    select q.id, q.title, q.description, q.topic, q.course_code "courseCode",
+      coalesce((q.ai_analysis->>'attempts')::int,0) attempts
     from loopswap.quick_help_requests q
     where q.workspace_id=$1 and q.cancelled_at is null and ${hasTime}
-      and (q.ai_analysis is null or (
-        q.ai_analysis ? 'failedAt' and (q.ai_analysis->>'failedAt')::timestamptz < now() - interval '1 hour'
-      ))
-    order by q.created_at desc limit 2`, [workspace])
-  for (const request of stale) {
+      and (q.ai_analysis is null or (coalesce((q.ai_analysis->>'attempts')::int,0) < ${maxAttempts} and (
+        (q.ai_analysis->>'failedAt')::timestamptz < now() - interval '1 hour'
+        or (q.ai_analysis->>'pendingAt')::timestamptz < now() - interval '2 minutes')))
+      and ${aiItemsToday('q.workspace_id','q.requester_id')} <= ${aiItemsPerDay}
+    order by q.created_at desc limit 2 for update of q skip locked`, [workspace])
+  const jobs: { id: string; prompt: string; labels: Map<string,string>; reservation: string; attempts: number }[] = []
+  for (const request of open) {
     const { rows: candidates } = await db.query<Candidate & { overlap: unknown }>(`
       select h.helper_id "helperId", array_agg(distinct h.topic) topics,
         array_agg(distinct h.course_code) filter (where h.course_code is not null) "courseCodes",
@@ -121,6 +124,7 @@ export async function ensureAiAnalysis(db: PoolClient, workspace: Workspace, gem
       group by h.helper_id
       order by overlap desc nulls last
       limit ${MAX_CANDIDATES}`, [workspace, request.id])
+    if (!candidates.length) continue
 
     const labels = new Map<string, string>()
     const labeled = candidates.map((candidate, index) => {
@@ -128,13 +132,27 @@ export async function ensureAiAnalysis(db: PoolClient, workspace: Workspace, gem
       labels.set(label, candidate.helperId)
       return { label, topics: candidate.topics, courseCodes: candidate.courseCodes ?? [] }
     })
-
-    if (!labeled.length) continue
-    const raw = await callGemini(apiKey, buildPrompt(request, labeled))
-    const analysis = raw ? validateAnalysis(raw, labels) : null
-    await db.query(`
-      update loopswap.quick_help_requests set ai_analysis=$3::jsonb
-      where workspace_id=$1 and id=$2`,
-    [workspace, request.id, JSON.stringify(analysis ?? { failedAt: new Date().toISOString() })])
+    const reservation = new Date().toISOString()
+    const attempts = request.attempts + 1
+    await save(db,workspace,request.id,{ pendingAt: reservation, attempts })
+    jobs.push({ id: request.id, prompt: buildPrompt(request,labeled), labels, reservation, attempts })
   }
+  if (!jobs.length) return undefined
+  return { run: async signal => {
+    const results = await Promise.all(jobs.map(async job => ({ ...job,
+      analysis: validateAnalysis(await completeJson(keys,job.prompt,1024,signal),job.labels) })))
+    return async store => {
+      for (const { id, analysis, reservation, attempts } of results) {
+        await save(store,workspace,id,analysis ?? { failedAt: new Date().toISOString(), attempts },reservation)
+      }
+    }
+  } }
+}
+
+// With a reservation, only the attempt that still holds it may write its result.
+async function save(db: PoolClient, workspace: Workspace, id: string, value: object, reservation: string | null = null) {
+  await db.query(`
+    update loopswap.quick_help_requests set ai_analysis=$3::jsonb
+    where workspace_id=$1 and id=$2 and ($4::text is null or ai_analysis->>'pendingAt'=$4)`,
+  [workspace, id, JSON.stringify(value), reservation])
 }

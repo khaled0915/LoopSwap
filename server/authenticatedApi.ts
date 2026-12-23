@@ -2,17 +2,19 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { Pool, type PoolClient } from 'pg'
 import { ExchangeRuleError } from '../src/lib/skillExchange.js'
+import { aiDeadlineMs, type AiEnv, type FollowUp } from './aiCompletion.js'
 import { ApiError, id, object } from './exchangeInput.js'
 import { exchangeDatabaseConfig } from './supabaseTls.js'
 
 type Request = IncomingMessage & { body?: unknown }
 const maxBodyBytes = 8192
-export type ApiEnv = Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY' | 'GEMINI_API_KEY' | 'KIMI_API_KEY' | 'KIMI_BASE_URL' | 'KIMI_MODEL',string>>
+const newAccountMs = 24 * 60 * 60_000
+export type ApiEnv = AiEnv & Partial<Record<'LOOPSWAP_DATABASE_URL' | 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY',string>>
 type Operations = {
   name: string
   connectionError: string
-  read: (db: PoolClient, userId: string, request: Request) => Promise<unknown>
-  write: (db: PoolClient, userId: string, requestId: string, command: unknown) => Promise<void>
+  read: (db: PoolClient, userId: string, request: Request, newAccount: boolean) => Promise<unknown>
+  write: (db: PoolClient, userId: string, requestId: string, command: unknown, newAccount: boolean) => Promise<FollowUp | void>
 }
 
 async function bodyOf(request: Request) {
@@ -63,7 +65,23 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
     if (error && (!error.status || error.status >= 500)) throw new ApiError(503,'Could not reach the sign-in service.')
     if (error || !data.user) throw new ApiError(401,'Your session expired. Sign in again.')
     if (!data.user.email_confirmed_at) throw new ApiError(403,'Confirm your email address to use LoopSwap.')
-    return data.user
+    return { id: data.user.id, newAccount: Date.now() - Date.parse(data.user.created_at) < newAccountMs }
+  }
+
+  async function transaction<T>(write: boolean, work: (db: PoolClient) => Promise<T>): Promise<T> {
+    const db = await connection().connect()
+    try {
+      await db.query(write ? 'begin' : 'begin isolation level repeatable read read only')
+      await db.query("set local statement_timeout = '5s'")
+      const result = await work(db)
+      await db.query('commit')
+      return result
+    } catch (error) {
+      await db.query('rollback').catch(() => {})
+      throw error
+    } finally {
+      db.release()
+    }
   }
 
   return async function handler(request: Request, response: ServerResponse) {
@@ -77,20 +95,23 @@ export function createAuthenticatedHandler(env: () => ApiEnv, operations: Operat
       }
       const actor = await confirmedUser(request)
       const write = request.method === 'POST' ? await bodyOf(request) : undefined
-      const db = await connection().connect()
-      try {
-        await db.query(write ? 'begin' : 'begin isolation level repeatable read read only')
-        await db.query("set local statement_timeout = '5s'")
-        if (write) await operations.write(db,actor.id,id(write.requestId),write.command)
-        const snapshot = await operations.read(db,actor.id,request)
-        await db.query('commit')
-        response.end(JSON.stringify(snapshot))
-      } catch (error) {
-        await db.query('rollback').catch(() => {})
-        throw error
-      } finally {
-        db.release()
+      const read = (db: PoolClient) => operations.read(db,actor.id,request,actor.newAccount)
+      const saved = await transaction(!!write,async db => {
+        const followUp = write && await operations.write(db,actor.id,id(write.requestId),write.command,actor.newAccount)
+        return { followUp, snapshot: await read(db) }
+      })
+      let { snapshot } = saved
+      if (saved.followUp) {
+        // The write is committed and its connection is free. Nothing below may hold one while waiting for a provider.
+        try {
+          const store = await saved.followUp.run(AbortSignal.timeout(aiDeadlineMs))
+          if (store) snapshot = await transaction(true,async db => { await store(db); return read(db) })
+        } catch (error) {
+          if (saved.followUp.required) throw error
+          console.error(`${operations.name} AI result was not saved`, error instanceof Error ? error.name : 'UnknownError')
+        }
       }
+      response.end(JSON.stringify(snapshot))
     } catch (error) {
       if (error instanceof ApiError || error instanceof ExchangeRuleError) {
         response.statusCode = error instanceof ApiError ? error.status : 409

@@ -4,7 +4,9 @@ import type { ChatMessage } from '../src/lib/skillExchange.js'
 import { applicantSkills, deterministicCompatibility, matchedSkills, missingSkills } from '../src/lib/projectFit.js'
 import { projectCommand } from '../src/lib/projectInput.js'
 import type { ProjectAnalysis } from './projectMatch.js'
-import { ensureProjectAnalysis, scoreApplication } from './projectMatch.js'
+import { analyzeProject, refineCompatibility } from './projectMatch.js'
+import type { AiKeys, FollowUp } from './aiCompletion.js'
+import { aiItemsPerDay, aiItemsToday, enforceLimit } from './limits.js'
 import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
 
@@ -169,7 +171,13 @@ async function refreshTeamStatus(db: PoolClient, workspace: Workspace, projectId
   [workspace,projectId])
 }
 
-export async function writeProjects(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: import('./aiCompletion.js').AiKeys | string) {
+async function mayUseAi(db: PoolClient, workspace: Workspace, userId: string) {
+  const { rows: [{ allowed }] } = await db.query<{ allowed: boolean }>(`select ${aiItemsToday('$1','$2')} <= ${aiItemsPerDay} allowed`,[workspace,userId])
+  return allowed
+}
+
+export async function writeProjects(db: PoolClient, userId: string, requestId: string, input: unknown,
+  newAccount: boolean, keys?: AiKeys): Promise<FollowUp | void> {
   const { workspace } = await requireProfile(db,userId)
   const command = projectCommand(input)
   if (!await recordRequest(db,userId,requestId,{ projects: command })) return
@@ -181,21 +189,26 @@ export async function writeProjects(db: PoolClient, userId: string, requestId: s
   }
 
   const { projectId } = command
+  if (command.type === 'createPost') await enforceLimit(db,workspace,userId,'projectPost',newAccount)
+  if (command.type === 'apply') await enforceLimit(db,workspace,userId,'application',newAccount)
+  if (command.type === 'sendMessage') await enforceLimit(db,workspace,userId,'chatMessage',newAccount)
 
   if (command.type === 'createPost') {
     const { title,description,category,objectives,requiredSkills,desiredRoles,maxTeamSize,duration,availability,collaboration } = command.post
-    const { rows: [recent] } = await db.query<{ total: number }>(`
-      select count(*)::int total from loopswap.project_posts
-      where workspace_id=$1 and owner_id=$2 and created_at > now()-interval '1 hour'`, [workspace,userId])
-    if (recent.total >= 3) throw new ApiError(429,'Too many project posts. Try again later.')
     const { rowCount } = await db.query(`
       insert into loopswap.project_posts(workspace_id,id,owner_id,title,description,category,objectives,
         required_skills,desired_roles,max_team_size,duration,availability,collaboration)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict(workspace_id,id) do nothing`,
     [workspace,projectId,userId,title,description,category,objectives,requiredSkills,desiredRoles,maxTeamSize,duration,availability,collaboration])
     if (!rowCount) throw new ApiError(409,'Use a new project ID.')
-    await ensureProjectAnalysis(db,workspace,projectId,geminiApiKey).catch(() => undefined)
-    return
+    if (!keys || !await mayUseAi(db,workspace,userId)) return
+    return { run: async signal => {
+      const analysis = await analyzeProject(command.post,keys,signal)
+      return analysis ? async store => {
+        await store.query(`update loopswap.project_posts set ai_analysis=$3 where workspace_id=$1 and id=$2 and ai_analysis is null`,
+          [workspace,projectId,JSON.stringify(analysis)])
+      } : undefined
+    } }
   }
 
   const { rows: [post] } = await db.query<{ owner_id: string; status: ProjectView['status']; title: string;
@@ -225,35 +238,35 @@ export async function writeProjects(db: PoolClient, userId: string, requestId: s
     if (own) throw new ApiError(403,'You cannot apply to your own project.')
     if (post.status !== 'open') throw new ApiError(409,
       post.status === 'team_full' ? 'This team is full and no longer accepting applications.' : 'This project is no longer accepting applications.')
-    const { rows: [recent] } = await db.query<{ total: number }>(`
-      select count(*)::int total from loopswap.project_applications
-      where workspace_id=$1 and applicant_id=$2 and created_at > now()-interval '1 hour'`, [workspace,userId])
-    if (recent.total >= 10) throw new ApiError(429,'Too many applications. Try again later.')
     const { skills,contribution,experience,availability,motivation } = command.application
     const { rowCount } = await db.query(`
       insert into loopswap.project_applications(workspace_id,project_id,applicant_id,skills,contribution,experience,availability,motivation)
       values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`,
     [workspace,projectId,userId,skills,contribution,experience,availability,motivation])
     if (!rowCount) throw new ApiError(409,'You have already applied to this project.')
-    // Compatibility is computed inside the transaction from real student-provided data only.
+    // The rule-based score is saved with the application. AI may refine it after the write is committed.
     const { rows: [profile] } = await db.query<{ skills: string[] | null }>(`
       select case when details ? 'teachSkills' then (select array_agg(value) from jsonb_array_elements_text(details->'teachSkills') value) end skills
       from loopswap.student_profile_details where workspace_id=$1 and user_id=$2`, [workspace,userId])
-    const compatibility = await scoreApplication({
-      post: { title: post.title, category: post.category, objectives: post.objectives,
-        requiredSkills: post.required_skills, desiredRoles: post.desired_roles },
-      application: command.application, profileSkills: profile?.skills ?? [],
-    },geminiApiKey).catch(() => deterministicCompatibility({ requiredSkills: post.required_skills },
-      applicantSkills(command.application,profile?.skills ?? [])))
-    await db.query(`update loopswap.project_applications set compatibility=$4
-      where workspace_id=$1 and project_id=$2 and applicant_id=$3`,
-    [workspace,projectId,userId,JSON.stringify(compatibility)])
+    const profileSkills = profile?.skills ?? []
+    const base = deterministicCompatibility({ requiredSkills: post.required_skills },applicantSkills(command.application,profileSkills))
+    const score = (on: PoolClient, compatibility: Compatibility) => on.query(`update loopswap.project_applications set compatibility=$4
+      where workspace_id=$1 and project_id=$2 and applicant_id=$3`, [workspace,projectId,userId,JSON.stringify(compatibility)])
+    await score(db,base)
     const { rows: [owner] } = await db.query<{ name: string }>(
       'select display_name name from loopswap.profiles where workspace_id=$1 and user_id=$2', [workspace,userId])
     await notify(db,workspace,post.owner_id,projectId,'application',
       `${owner?.name ?? 'A student'} applied to "${post.title}"`,
       `${skills.slice(0,4).join(', ')} — open the project to review their application.`)
-    return
+    if (!keys || !await mayUseAi(db,workspace,userId)) return
+    return { run: async signal => {
+      const refined = await refineCompatibility({
+        post: { title: post.title, category: post.category, objectives: post.objectives,
+          requiredSkills: post.required_skills, desiredRoles: post.desired_roles },
+        application: command.application, profileSkills,
+      },base,keys,signal)
+      return refined ? async store => { await score(store,refined) } : undefined
+    } }
   }
 
   if (command.type === 'sendMessage') {

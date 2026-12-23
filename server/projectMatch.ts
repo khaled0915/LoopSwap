@@ -1,7 +1,5 @@
-import type { PoolClient } from 'pg'
 import { completeJson, type AiKeys } from './aiCompletion.js'
 import type { Compatibility, ProjectDraft } from '../src/lib/projectContract.js'
-import { deterministicCompatibility } from '../src/lib/projectFit.js'
 
 // AI project matching — advisory only. Never accepts or rejects applications, never changes
 // status. Deterministic skill overlap is computed locally; Gemini only refines the semantic
@@ -28,10 +26,6 @@ function strings(value: unknown, maxItems: number, maxLen: number): string[] {
   return value.filter(item => typeof item === 'string').slice(0, maxItems).map(item => (item as string).slice(0, maxLen))
 }
 
-async function callGemini(keys: Parameters<typeof completeJson>[0], prompt: string, maxOutputTokens = 1024): Promise<unknown> {
-  return completeJson(keys, prompt, maxOutputTokens)
-}
-
 export function validateProjectAnalysis(raw: unknown): ProjectAnalysis | null {
   if (!raw || typeof raw !== 'object') return null
   const input = raw as Record<string, unknown>
@@ -47,8 +41,7 @@ export function validateProjectAnalysis(raw: unknown): ProjectAnalysis | null {
 // Semantic expansion of one project post: which skills are related to the requirements and
 // which complementary skills would strengthen a team. Cached on the post row so explore
 // recommendations cost no per-viewer AI calls.
-export async function analyzeProject(post: ProjectDraft, geminiApiKey?: AiKeys | string): Promise<ProjectAnalysis | null> {
-  if (!geminiApiKey) return null
+export async function analyzeProject(post: ProjectDraft, keys: AiKeys, signal: AbortSignal): Promise<ProjectAnalysis | null> {
   const prompt = `You are analyzing a university student project recruitment post.
 Project title: ${post.title}
 Category: ${post.category}
@@ -62,7 +55,7 @@ Answer as JSON with exactly these keys:
 - "complementarySkills": up to 8 skills NOT in the requirements that would complement this team (lowercase, short)
 - "summary": one honest sentence about what kind of teammate this project needs most
 Only use information present above. No invented details.`
-  return validateProjectAnalysis(await callGemini(geminiApiKey, prompt))
+  return validateProjectAnalysis(await completeJson(keys, prompt, 1024, signal))
 }
 
 export function validateCompatibility(raw: unknown, base: Compatibility): Compatibility | null {
@@ -78,17 +71,14 @@ export function validateCompatibility(raw: unknown, base: Compatibility): Compat
   }
 }
 
-// Compatibility for one application. The deterministic base is always computed locally from
-// real student-provided skills; Gemini only re-scores holistically and writes the explanation.
+// AI refinement of one application's score. The deterministic base is computed by the caller from
+// real student-provided skills; the model only re-scores holistically and writes the explanation.
 // The prompt instructs the model to use only what the applicant actually wrote.
-export async function scoreApplication(input: {
+export async function refineCompatibility(input: {
   post: Pick<ProjectDraft, 'title' | 'category' | 'requiredSkills' | 'desiredRoles' | 'objectives'>
   application: { skills: string[]; contribution: string; experience: string; availability: string; motivation: string }
   profileSkills: string[]
-}, geminiApiKey?: AiKeys | string): Promise<Compatibility> {
-  const allSkills = [...new Set([...input.application.skills, ...input.profileSkills].map(skill => skill.toLowerCase()))]
-  const base = deterministicCompatibility(input.post, allSkills)
-  if (!geminiApiKey) return base
+}, base: Compatibility, keys: AiKeys, signal: AbortSignal): Promise<Compatibility | null> {
   const prompt = `You are evaluating a student's application to join a university project team. Be honest and never invent qualifications the student did not mention.
 
 Project: ${input.post.title} (${input.post.category})
@@ -108,26 +98,5 @@ Deterministic check already established: matched required skills = [${base.match
 Answer as JSON with exactly these keys:
 - "score": integer 0-100 for overall fit, weighing skill coverage most, then complementary value, then commitment signals. Never reward skills that are not listed above.
 - "explanation": at most two honest sentences for the project owner, mentioning concrete matched or missing skills. Never fabricate qualifications or availability.`
-  const refined = validateCompatibility(await callGemini(geminiApiKey, prompt, 512), base)
-  return refined ?? base
-}
-
-// Best-effort post analysis, cached on the post row. Called after post creation; failure is
-// silent because explore falls back to deterministic required-skills matching.
-export async function ensureProjectAnalysis(db: PoolClient, workspace: string, projectId: string, geminiApiKey?: AiKeys | string) {
-  if (!geminiApiKey) return
-  const { rows: [post] } = await db.query<{
-    title: string; description: string; category: ProjectDraft['category']; objectives: string;
-    required_skills: string[]; desired_roles: string[]; ai_analysis: ProjectAnalysis | null
-  }>(`select title,description,category,objectives,required_skills,desired_roles,ai_analysis
-    from loopswap.project_posts where workspace_id=$1 and id=$2`, [workspace, projectId])
-  if (!post || post.ai_analysis) return
-  const analysis = await analyzeProject({
-    title: post.title, description: post.description, category: post.category, objectives: post.objectives,
-    requiredSkills: post.required_skills, desiredRoles: post.desired_roles,
-    maxTeamSize: 2, duration: '', availability: '', collaboration: 'either',
-  }, geminiApiKey)
-  if (!analysis) return
-  await db.query(`update loopswap.project_posts set ai_analysis=$3 where workspace_id=$1 and id=$2 and ai_analysis is null`,
-    [workspace, projectId, JSON.stringify(analysis)])
+  return validateCompatibility(await completeJson(keys, prompt, 512, signal), base)
 }

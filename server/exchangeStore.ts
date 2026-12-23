@@ -4,6 +4,7 @@ import { personas, transition, type ChatMessage, type Intent, type ExchangeState
 import { emptyExchange, type CampusSnapshot } from '../src/lib/campusContract.js'
 import { ApiError, exchangeCommand, object, text } from './exchangeInput.js'
 import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
+import { enforceLimit } from './limits.js'
 import { awardCompletedRings, clearExchangeAwards } from './contributions.js'
 import { readProfileDetails, updateProfile } from './studentProfiles.js'
 
@@ -104,7 +105,7 @@ async function persistChanges(db: PoolClient, workspace: Workspace, before: Exch
   }
 }
 
-export async function writeExchange(db: PoolClient, userId: string, requestId: string, input: unknown) {
+export async function writeExchange(db: PoolClient, userId: string, requestId: string, input: unknown, newAccount: boolean) {
   const body = object(input)
   if (!await recordRequest(db,userId,requestId,body)) return
   if (body.type === 'profile') {
@@ -118,6 +119,8 @@ export async function writeExchange(db: PoolClient, userId: string, requestId: s
   const showcase = actor.workspace === 'showcase'
   const command = exchangeCommand(body,actor,showcase)
   const { workspace } = actor
+  if (command.type === 'post') await enforceLimit(db,workspace,userId,command.post.targetIntentId ? 'directRequest' : 'swapPost',newAccount)
+  if (command.type === 'sendMessage') await enforceLimit(db,workspace,userId,'chatMessage',newAccount)
   // Serialize decisions for one workspace, including release-and-rematch on cancellation.
   await db.query('select id from loopswap.workspaces where id=$1 for update',[workspace])
   const before = await loadWorkspace(db,workspace)

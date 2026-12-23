@@ -43,7 +43,7 @@ async function setup() {
   const credentials = await saved(showcaseEnv)
   for (const name of names) {
     const field = name.toUpperCase() + '_PASSWORD'
-    credentials[field] = name + '1234'
+    if (!/^[a-f0-9]{24}$/.test(credentials[field] ?? '')) credentials[field] = randomBytes(12).toString('hex')
   }
   await writeFile(showcaseEnv, names.map(name => {
     const prefix = name.toUpperCase()

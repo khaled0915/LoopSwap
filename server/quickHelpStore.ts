@@ -6,7 +6,9 @@ import { findActor, recordRequest, type Workspace } from './exchangeAccess.js'
 import { ApiError } from './exchangeInput.js'
 import { quickHelpCommand } from '../src/lib/quickHelpInput.js'
 import { addQuickHelpEvent, cancelQuickHelpRequest, writeQuickHelpSession } from './quickHelpSession.js'
-import { ensureAiAnalysis } from './aiHelperMatch.js'
+import type { AiKeys } from './aiCompletion.js'
+import { analyzeOpenRequests } from './aiHelperMatch.js'
+import { enforceLimit } from './limits.js'
 import { acceptInvitation, closeInvitations, declineInvitation, inviteHelpers, neverInvited, requesterInvitations,
   resumeQueue, viewerActiveInvitation, viewerInvitation, viewerWindowOpen } from './quickHelpInvitations.js'
 import { closeOffers, communityVisible, liveQueue, notifyOffer, notifyOfferAccepted, offerError } from './quickHelpOffers.js'
@@ -210,10 +212,14 @@ export async function readQuickHelp(db: PoolClient, userId: string): Promise<Qui
     notifications: notificationRows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() })) }
 }
 
-export async function writeQuickHelp(db: PoolClient, userId: string, requestId: string, input: unknown, geminiApiKey?: import('./aiCompletion.js').AiKeys | string) {
+export async function writeQuickHelp(db: PoolClient, userId: string, requestId: string, input: unknown,
+  newAccount: boolean, keys?: AiKeys) {
   const { workspace } = await requireProfile(db,userId)
   const command = quickHelpCommand(input)
   if (!await recordRequest(db,userId,requestId,{ quickHelp: command })) return
+  if (command.type === 'createRequest') await enforceLimit(db,workspace,userId,'helpRequest',newAccount)
+  if (command.type === 'offerHelp') await enforceLimit(db,workspace,userId,'helpOffer',newAccount)
+  if (command.type === 'sendMessage') await enforceLimit(db,workspace,userId,'chatMessage',newAccount)
 
   if (command.type === 'setAvailability') {
     const { topic, courseCode, meetingMode, availableFrom, availableUntil, helpMode, defaultRateBdt, description, paused } = command.availability
@@ -225,8 +231,7 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
         help_mode=excluded.help_mode,default_rate_bdt=excluded.default_rate_bdt,description=excluded.description,paused=excluded.paused`,
     [workspace,userId,topic,courseCode,meetingMode,availableFrom,availableUntil,helpMode,defaultRateBdt,description ?? null,paused ?? false])
     if (!rowCount) throw new ApiError(400,'Choose a future end time.')
-    await ensureAiAnalysis(db,workspace,geminiApiKey).catch(() => undefined)
-    return
+    return analyzeOpenRequests(db,workspace,keys)
   }
 
   if (command.type === 'readNotifications') {
@@ -250,8 +255,7 @@ export async function writeQuickHelp(db: PoolClient, userId: string, requestId: 
       availableUntil,compensation,maxBudgetBdt])
     if (!rowCount) throw new ApiError(409,'Use a new request ID and an availability window with enough time remaining.')
     await addQuickHelpEvent(db,workspace,helpRequestId,userId,'created')
-    await ensureAiAnalysis(db,workspace,geminiApiKey).catch(() => undefined)
-    return
+    return analyzeOpenRequests(db,workspace,keys)
   }
 
   if (command.type === 'proposeMeetup' || command.type === 'confirmMeetup') {

@@ -42,7 +42,7 @@ Jarvis is the built-in campus copilot, available from the floating sparkle butto
 - **Frontend**: Vite + React + TypeScript in strict mode, Tailwind CSS v4, lucide-react icons. Mobile-first, installable PWA that widens for tablets and desktops, with a service worker for offline demo use.
 - **Backend**: Supabase (Auth + PostgreSQL) with a thin serverless API layer (Vercel Node functions in `api/`). The client never queries the database directly for exchanges — all writes go through bearer-token API commands with per-user idempotency keys, so retries are safe.
 - **Matching engine**: all graph and cycle-matching math lives in `src/lib/cycleEngine.ts` as pure logic with zero React or Supabase imports, independently unit-tested.
-- **AI**: server-side completion endpoint with the campus digest assembled per user; the guest demo uses a fully local simulated brain so it works offline.
+- **AI**: optional and server-side. Every feature saves its rule-based result first; a provider may then improve matching or wording, and no database connection is held while it answers. Set `AI_FEATURES=off` on the server to stop all provider calls. It is on by default when a provider key is set. The guest demo uses a fully local simulated brain so it works offline.
 - **Workspace isolation**: three strictly separated workspaces — the **campus** exchange (all signed-in students), the **showcase** sandbox (the four demo accounts, isolated from campus data), and the **guest** demo (browser-local storage only). Isolation is enforced server-side and tested.
 - **Testing**: Vitest unit tests for pure logic plus PostgreSQL integration tests that run the real schema and API handlers against a disposable database.
 
@@ -54,6 +54,7 @@ Jarvis is the built-in campus copilot, available from the floating sparkle butto
 - **Least-privilege database access**: the API connects through the restricted `loopswap_api` role, never the service role; the database URL is a server-only secret, kept out of all client variables.
 - **Member-scoped everything**: ring actions, team chats, and session commands are validated server-side against membership; signed-in identity is derived on the server, never trusted from the client.
 - **Workspace isolation**: campus, showcase, and guest data never mix — enforced in the API and covered by integration tests.
+- **Fair use**: posts, requests, offers, applications, chat and Jarvis messages have per-student limits, counted in PostgreSQL so they hold across server instances. Accounts get half of each limit during their first 24 hours. A request over a limit returns HTTP 429 with a clear message.
 - **Community safety**: reports are private, soft-deletion preserves content for moderation, and contributors can edit or delete their own posts.
 
 ## Installation and setup instructions
@@ -69,7 +70,7 @@ npx supabase status --env | node scripts/setup-local.mjs
 npm run dev:local
 ```
 
-Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the base schema scripts, including `supabase/contribution_events.sql` and `supabase/community_board.sql`, creates or reuses the restricted API database login, and provisions four Supabase Auth users. It then installs an earlier sign-up rule from `supabase/student_signup.sql`, described below, and assigns the four users to a shared showcase sandbox. Rerunning the script is safe. The generated configuration lives in ignored `.env.localstack.local`. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
+Open [LoopSwap locally](http://127.0.0.1:5173/). The setup script accepts only the local Supabase endpoints. It applies the base schema scripts, including `supabase/contribution_events.sql` and `supabase/community_board.sql`, creates or reuses the restricted API database login, and provisions four Supabase Auth users. It then installs an earlier sign-up rule from `supabase/student_signup.sql`, described below, and assigns the four users to a shared showcase sandbox. Rerunning the script is safe. The generated configuration lives in ignored `.env.localstack.local`. The script generates a random password for each showcase account. Use the login pairs in ignored `.env.showcase.local` to test the signed-in sandbox. Keep that file local and share credentials privately.
 
 If port 5173 is already in use, run `npm run dev:local -- --port 5178` and open [port 5178](http://127.0.0.1:5178/). The local Auth settings allow password recovery on both ports.
 
@@ -77,7 +78,7 @@ On a supported Linux or WSL distribution with Supabase CLI installed, you can us
 
 The app accepts any confirmed email, but the local database still applies `supabase/student_signup.sql`, which rejects new accounts outside @student.aiub.edu. That script is due to be retired. The integration tests run without it and cover students from other universities. The sign-in screen does not offer sign-up or password reset yet. The local setup script preconfirms only the four fictional showcase accounts.
 
-`npm run dev` is an alias for `npm run dev:local`. Both start Vite in `localstack` mode on `127.0.0.1:5173` with a strict port and read the ignored `.env.localstack.local`, so don't append `--host`. Both first run `scripts/ensure-local-stack.mjs`, which resumes a stopped local Supabase stack before Vite starts, for example after restarting your computer. It uses the WSL native runtime on Windows and `npx supabase start` elsewhere, and hides the start output because that output includes the local keys. If the stack cannot start, Vite still opens and the sign-in screens show Disconnected. Use the same browser address each time so the session and drafts stay available. **Try Demo** also works with browser-only storage when Supabase is unavailable. For a frontend-only session without the local stack, run `npx vite`, which uses Vite's default mode and your optional `.env.local`.
+`npm run dev` is an alias for `npm run dev:local`. Both start Vite in `localstack` mode on `127.0.0.1:5173` with a strict port and read the ignored `.env.localstack.local`, so don't append `--host`. Both first run `scripts/ensure-local-stack.mjs`, which resumes a stopped local Supabase stack before Vite starts, for example after restarting your computer. It uses the WSL native runtime on Windows and `npx supabase start` elsewhere, and hides the start output because that output includes the local keys. If the stack cannot start, Vite still opens and the sign-in screens show Disconnected. Use the same browser address each time so the session and drafts stay available. **Try Demo** keeps all its data in the browser and never contacts Supabase. For a frontend-only session without the local stack, run `npx vite`, which uses Vite's default mode and your optional `.env.local`.
 
 ### Try a three-way ring
 

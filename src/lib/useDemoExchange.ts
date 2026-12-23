@@ -1,102 +1,66 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { seed, transition, type Command } from './skillExchange'
-import { ConnectionError, isSupabaseConfigured, load, save, SupabaseQueryError, type Snapshot, type Source } from './supabase'
+import { seed, transition, type Command, type ExchangeState } from './skillExchange'
+
+// The guest demo lives in this browser only. It never contacts the server, so it also works offline.
+type Snapshot = { revision: number; market: ExchangeState }
+const storageKey = 'loopswap.market.v1'
+
+function save(previous: Snapshot, market: ExchangeState): Snapshot {
+  const saved = localStorage.getItem(storageKey)
+  if (saved && (JSON.parse(saved) as Snapshot).revision !== previous.revision) {
+    throw new Error('Another tab changed this demo. Check the refreshed demo and try again.')
+  }
+  const next = { revision: previous.revision + 1, market }
+  localStorage.setItem(storageKey,JSON.stringify(next))
+  return next
+}
+
+function load(): Snapshot {
+  const saved = localStorage.getItem(storageKey)
+  return saved ? JSON.parse(saved) as Snapshot : save({ revision: 0, market: seed() },seed())
+}
 
 export function useDemoExchange() {
-  const [source, setSource] = useState<Source>(() =>
-    isSupabaseConfigured && sessionStorage.getItem('loopswap.source') !== 'Local demo' ? 'Supabase' : 'Local demo')
-  const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ revision: 0, market: seed() }))
-  const confirmed = useRef(snapshot)
-  const [error, setError] = useState('')
-  const [readError, setReadError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const writing = useRef(false)
-  const generation = useRef(0)
-  const [attempt, setAttempt] = useState(0)
+  const [snapshot,setSnapshot] = useState<Snapshot>(() => ({ revision: 0, market: seed() }))
+  const [error,setError] = useState('')
+  const [readError,setReadError] = useState('')
+  const latest = useRef(snapshot)
   const apply = useCallback((next: Snapshot) => {
-    confirmed.current = next
+    latest.current = next
     setSnapshot(next)
-  }, [])
-  const changeSource = useCallback((next: Source) => {
-    generation.current++
-    sessionStorage.setItem('loopswap.source', next)
-    setReadError('')
-    setSnapshot(prev => ({ ...prev, revision: 0 }))
-    setSource(next)
-  }, [])
+  },[])
+  const refresh = useCallback(() => {
+    try {
+      const next = load()
+      if (next.revision !== latest.current.revision) apply(next)
+      setReadError('')
+    } catch (e) { setReadError(e instanceof Error ? e.message : 'Could not load this demo.') }
+  },[apply])
 
   useEffect(() => {
-    let active = true
-    let reading = false
-    let loaded = false
-    const epoch = generation.current
-    async function refresh() {
-      if (reading || writing.current) return
-      reading = true
-      const before = confirmed.current
-      try {
-        const next = await load(source, source === 'Local demo' ? confirmed.current.market : undefined)
-        if (!active || epoch !== generation.current || writing.current || confirmed.current !== before) return
-        if (!loaded || next.revision >= confirmed.current.revision) apply(next)
-        loaded = true
-        setReadError('')
-      } catch (e) {
-        if (!active || epoch !== generation.current || writing.current || confirmed.current !== before) return
-        if (source === 'Supabase' && e instanceof SupabaseQueryError) {
-          changeSource('Local demo')
-          if (!(e instanceof ConnectionError)) setError(e.message)
-        } else setReadError(e instanceof Error ? e.message : 'Could not load this demo.')
-      } finally { reading = false }
-    }
-    const update = () => { if (!document.hidden) void refresh() }
-    void refresh()
-    window.addEventListener('focus', update)
-    window.addEventListener('offline', update)
-    window.addEventListener('storage', update)
-    const interval = window.setInterval(update, 5000)
+    refresh()
+    window.addEventListener('focus',refresh)
+    window.addEventListener('storage',refresh)
     return () => {
-      active = false
-      window.clearInterval(interval)
-      window.removeEventListener('focus', update)
-      window.removeEventListener('offline', update)
-      window.removeEventListener('storage', update)
+      window.removeEventListener('focus',refresh)
+      window.removeEventListener('storage',refresh)
     }
-  }, [source, attempt, apply, changeSource])
+  },[refresh])
 
   async function dispatch(command: Command) {
-    if (writing.current || !snapshot.revision) return false
-    writing.current = true
-    setBusy(true)
+    if (!latest.current.revision) return false
     setError('')
     try {
-      apply(await save(source, snapshot, transition(snapshot.market, command), command.type === 'reset'))
+      apply(save(latest.current,transition(latest.current.market,command)))
       return true
     } catch (e) {
-      if (e instanceof SupabaseQueryError && e.code === '40001') {
-        setError('Another tab changed this demo. Check the refreshed demo and try again.')
-        setAttempt(n => n + 1)
-      } else if (source === 'Supabase' && e instanceof SupabaseQueryError) {
-        setError(e instanceof ConnectionError
-          ? 'Cloud save could not be confirmed. Check the ring after reconnecting.'
-          : e.message)
-        changeSource('Local demo')
-      } else {
-        setError(e instanceof Error ? e.message : 'Could not save. Please try again.')
-        setAttempt(n => n + 1)
-      }
+      setError(e instanceof Error ? e.message : 'Could not save. Please try again.')
+      refresh()
       return false
-    } finally {
-      writing.current = false
-      setBusy(false)
     }
   }
-  function retry() {
-    setError('')
-    setReadError('')
-    setAttempt(n => n + 1)
-  }
-  return { exchange: snapshot.market, ready: !!snapshot.revision, busy, source, error, readError, dispatch,
-    dismiss: () => setError(''), changeSource, retry, guest: true as const, canRunDemo: true,
-    writable: !!snapshot.revision && !busy }
+  const ready = !!snapshot.revision
+  return { exchange: snapshot.market, ready, busy: false, error, readError, dispatch,
+    dismiss: () => setError(''), retry: () => { setError(''); refresh() }, guest: true as const, canRunDemo: true, writable: ready }
 }
 export type Demo = ReturnType<typeof useDemoExchange> | ReturnType<typeof import('./useCampusExchange').useCampusExchange>

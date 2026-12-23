@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQuickHelpHandler } from '../api/quick-help'
 import type { QuickHelpSnapshot } from '../src/lib/quickHelpContract'
 import { uuid } from '../src/lib/skillExchange'
@@ -52,6 +52,12 @@ describe.skipIf(!adminUrl || !runtimeUrl)('Quick Help API with PostgreSQL', () =
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Test server did not open.')
     origin = 'http://127.0.0.1:' + address.port
+  })
+
+  // These tests share a few students, so move their earlier requests out of the hourly limit.
+  beforeEach(async () => {
+    await db!.query(`update loopswap.quick_help_requests set created_at=created_at-interval '2 hours' where requester_id=any($1::uuid[])`,
+      [[...profiles,...compUsers,...inviteUsers]])
   })
 
   afterAll(async () => {

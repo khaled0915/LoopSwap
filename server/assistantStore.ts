@@ -1,13 +1,14 @@
 // LoopSwap AI Copilot — server store. Read returns the conversation; write runs the
-// copilot pipeline: rate limit -> persist user message -> build digest from real rows ->
-// deterministic brain -> optional Gemini prose polish (refs/draft never come from the model,
-// so it physically cannot invent opportunities) -> persist assistant reply.
+// copilot pipeline: limit -> save user message -> build digest from real rows -> deterministic
+// brain. The optional AI wording runs after that is committed (refs and drafts never come from
+// the model), and the reply is saved in a second transaction.
+import { createHash } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { AssistantMessage, AssistantSnapshot } from '../src/lib/assistantContract.js'
-import { assistantDailyLimit } from '../src/lib/assistantContract.js'
 import { copilotReply, defaultSuggestions, type CopilotDigest, type CopilotReply } from '../src/lib/assistantBrain.js'
-import { completeJson } from './aiCompletion.js'
-import { findActor, type Workspace } from './exchangeAccess.js'
+import { completeJson, type AiKeys, type FollowUp } from './aiCompletion.js'
+import { requireActor, type Workspace } from './exchangeAccess.js'
+import { allowance, enforceLimit, lockStudent, used } from './limits.js'
 import { quickHelpCandidateFit, quickHelpHasTime } from './quickHelpStore.js'
 import { neverInvited } from './quickHelpInvitations.js'
 import { communityVisible } from './quickHelpOffers.js'
@@ -29,25 +30,17 @@ function toMessage(row: MessageRow): AssistantMessage {
   }
 }
 
-async function usedToday(db: PoolClient, workspace: Workspace, userId: string): Promise<number> {
-  const { rows } = await db.query<{ count: string }>(
-    `select count(*)::text count from loopswap.assistant_messages
-     where workspace_id=$1 and user_id=$2 and role='user' and created_at > now() - interval '24 hours'`, [workspace,userId])
-  return Number(rows[0]?.count ?? 0)
-}
-
-export async function readAssistantSnapshot(db: PoolClient, userId: string): Promise<AssistantSnapshot> {
-  const actor = await findActor(db,userId)
-  if (!actor) throw new ApiError(403,'Set your display name first.')
+export async function readAssistantSnapshot(db: PoolClient, userId: string, newAccount: boolean): Promise<AssistantSnapshot> {
+  const actor = await requireActor(db,userId)
   const { rows } = await db.query<MessageRow>(
     `select * from (select id, role, body, refs, draft, created_at from loopswap.assistant_messages
       where workspace_id=$1 and user_id=$2 order by created_at desc, id desc limit ${historyLimit}) recent
      order by created_at, case role when 'user' then 0 else 1 end, id`, [actor.workspace,userId])
-  const used = await usedToday(db,actor.workspace,userId)
+  const sent = await used(db,actor.workspace,userId,'jarvisMessage')
   return {
     messages: rows.map(toMessage),
     suggestions: defaultSuggestions,
-    remainingToday: Math.max(0,assistantDailyLimit - used),
+    remainingToday: Math.max(0,allowance('jarvisMessage',newAccount) - sent),
   }
 }
 
@@ -136,7 +129,8 @@ async function buildDigest(db: PoolClient, workspace: Workspace, userId: string)
 
 // ---------- Gemini prose polish: the model only rewrites text — refs and drafts never pass through it ----------
 
-export async function polishWithGemini(keys: import('./aiCompletion.js').AiKeys | string, message: string, reply: CopilotReply, digest: CopilotDigest): Promise<string | null> {
+export async function polishWithGemini(keys: AiKeys, message: string, reply: CopilotReply, digest: CopilotDigest,
+  signal?: AbortSignal): Promise<string | null> {
   // Display names never leave the server: masked before the provider call, restored afterwards.
   const names = [...new Set(digest.exchangePosts.map(post => post.name).filter(name => name.length > 0))]
     .sort((a,b) => b.length - a.length)
@@ -159,7 +153,7 @@ Draft reply to polish:
 ${masked}
 
 Return JSON: {"text": "the polished reply"}`
-  const parsed = await completeJson(keys, prompt, 512) as { text?: unknown } | null
+  const parsed = await completeJson(keys, prompt, 512, signal) as { text?: unknown } | null
   if (!parsed || typeof parsed.text !== 'string') return null
   const polished = parsed.text.trim()
   if (used.some(mark => !polished.includes(mark))) return null
@@ -169,41 +163,47 @@ Return JSON: {"text": "the polished reply"}`
 
 // ---------- write path ----------
 
-export async function writeAssistant(db: PoolClient, userId: string, requestId: string, command: unknown, aiKeys?: import('./aiCompletion.js').AiKeys | string) {
-  const actor = await findActor(db,userId)
-  if (!actor) throw new ApiError(403,'Set your display name first.')
+// The reply's ID follows from the message's ID, so a message can only ever have one reply.
+function replyIdFor(userId: string, messageId: string) {
+  const hex = createHash('sha256').update(`assistant-reply:${userId}:${messageId}`).digest('hex')
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20,32)].join('-')
+}
+
+export async function writeAssistant(db: PoolClient, userId: string, requestId: string, command: unknown,
+  newAccount: boolean, keys?: AiKeys): Promise<FollowUp | void> {
+  const { workspace } = await requireActor(db,userId)
   const input = object(command)
   if (input.type !== 'send') throw new ApiError(400,'Unsupported copilot command.')
   const body = typeof input.body === 'string' ? input.body.trim().slice(0,maxBody) : ''
   if (body.length < 2) throw new ApiError(400,'Write a little more so the copilot understands.')
 
-  // Idempotency: a retried request replays its stored reply instead of answering twice.
-  const existing = await db.query<{ id: string }>(
-    'select id from loopswap.assistant_messages where workspace_id=$1 and user_id=$2 and id=$3',
-    [actor.workspace,userId,id(requestId)])
-  if (existing.rows.length) return
-
-  const used = await usedToday(db,actor.workspace,userId)
-  if (used >= assistantDailyLimit) throw new ApiError(429,'You have used today’s copilot messages. Try again tomorrow.')
-
+  // A retry with the same ID never counts twice. If an earlier attempt stopped before its reply
+  // was saved, the retry finishes it with the rule-based reply.
   const messageId = id(requestId)
-  await db.query(
-    'insert into loopswap.assistant_messages(workspace_id,id,user_id,role,body) values ($1,$2,$3,$4,$5)',
-    [actor.workspace,messageId,userId,'user',body])
-
-  const digest = await buildDigest(db,actor.workspace,userId)
-  const reply = copilotReply(digest,body)
-  let text = reply.body
-  if (aiKeys) {
-    const polished = await polishWithGemini(aiKeys,body,reply,digest)
-    if (polished) {
-      // Anti-fabrication backstop: a polished body that drops every mention of a referenced
-      // title is fine, but one that mentions titles we never fetched is rejected wholesale.
-      text = polished
-    }
+  const replyId = replyIdFor(userId,messageId)
+  await lockStudent(db,workspace,userId)
+  const { rows: existing } = await db.query<{ id: string; body: string }>(
+    'select id, body from loopswap.assistant_messages where workspace_id=$1 and user_id=$2 and id=any($3::uuid[])',
+    [workspace,userId,[messageId,replyId]])
+  if (existing.some(row => row.id === replyId)) return
+  const message = existing[0]?.body ?? body
+  if (!existing.length) {
+    await enforceLimit(db,workspace,userId,'jarvisMessage',newAccount)
+    await db.query('insert into loopswap.assistant_messages(workspace_id,id,user_id,role,body) values ($1,$2,$3,$4,$5)',
+      [workspace,messageId,userId,'user',message])
   }
 
-  await db.query(
-    'insert into loopswap.assistant_messages(workspace_id,user_id,role,body,refs,draft) values ($1,$2,$3,$4,$5,$6)',
-    [actor.workspace,userId,'assistant',text,JSON.stringify(reply.refs),reply.draft ? JSON.stringify(reply.draft) : null])
+  const digest = await buildDigest(db,workspace,userId)
+  const reply = copilotReply(digest,message)
+  // The wall clock, not the transaction's start time: a retry may have started before the message was saved.
+  const saveReply = async (on: PoolClient, text: string) => {
+    await on.query(`insert into loopswap.assistant_messages(workspace_id,id,user_id,role,body,refs,draft,created_at)
+      values ($1,$2,$3,'assistant',$4,$5,$6,clock_timestamp()) on conflict do nothing`,
+    [workspace,replyId,userId,text,JSON.stringify(reply.refs),reply.draft ? JSON.stringify(reply.draft) : null])
+  }
+  if (!keys || existing.length) return saveReply(db,reply.body)
+  return { required: true, run: async signal => {
+    const polished = await polishWithGemini(keys,message,reply,digest,signal)
+    return store => saveReply(store,polished ?? reply.body)
+  } }
 }

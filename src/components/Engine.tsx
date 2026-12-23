@@ -19,7 +19,7 @@ export function Engine({ demo, userId }: { demo: Demo; userId: string }) {
   }
   return <>
     <p className="eyebrow">{demo.canRunDemo ? 'Judge controls' : 'Matching engine'}</p><h1>Engine &amp; Demo</h1>
-    <p className="intro">{demo.source} · {intents.filter(i => i.status === 'open').length} open swap requests</p>
+    <p className="intro">{demo.guest && 'On this device · '}{intents.filter(i => i.status === 'open').length} open swap requests</p>
     {demo.canRunDemo && <section className="surface"><h2>Run the demo</h2>
       <p>Load a scenario to replace the demo swaps. To build the three-way ring yourself, reset the demo and post Docker for Figma as Khaled.</p>
       <button className="action" disabled={!demo.writable} onClick={() => void loadScenario('three-way')}>Load 3-Way Swap Ring</button>

@@ -21,7 +21,7 @@ export function AppFrame({ children, identity, connection, page, attention = 0 }
   children: ReactNode; identity?: ReactNode; connection?: Demo; page?: Route['page']; attention?: number
 }) {
   const online = useSyncExternalStore(subscribe,() => navigator.onLine)
-  const dbStatus = connection && (connection.source === 'Local demo' ? 'Local Fallback' : connection.readError ? 'Disconnected'
+  const dbStatus = connection && (connection.guest ? 'On this device' : connection.readError ? 'Disconnected'
     : connection.ready ? 'Live DB' : 'Checking DB')
   const selected = page === 'engine' ? 'profile' : page === 'attention' ? 'activity' : page === 'leaderboard' ? undefined : page
   return <div className="app mx-auto min-h-[100dvh] overflow-x-hidden">

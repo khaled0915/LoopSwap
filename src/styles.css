@@ -58,7 +58,7 @@ h1, h2, h3 { font-family: 'Plus Jakarta Sans Variable', 'Inter Variable', system
 .bell-dot { position: absolute; width: 8px; height: 8px; top: 8px; right: 10px; border-radius: 50%; background: #e0497b; box-shadow: 0 0 0 2px var(--surface); }
 .db-badge { border-radius: 20px; padding: 2px 7px; font-size: 11px; letter-spacing: 0; font-weight: 650; background: var(--primary-soft); color: var(--primary); }
 .db-badge[data-source="Live DB"] { background: var(--sage); color: var(--sage-ink); }
-.db-badge[data-source="Local Fallback"], .db-badge[data-source="Disconnected"] { background: var(--peach); color: #6a4b2a; }
+.db-badge[data-source="On this device"], .db-badge[data-source="Disconnected"] { background: var(--peach); color: #6a4b2a; }
 .persona select { appearance: none; padding: 0 16px 0 7px; position: absolute; inset: 0; width: 100%; cursor: pointer; font-size: 12px; font-weight: 650; }
 .persona { width: 72px; min-height: 46px; justify-content: flex-end; padding-inline: 3px; }
 .persona > svg { pointer-events: none; }
@@ -537,10 +537,6 @@ details pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f4f
 .help-card .help-description { white-space: pre-wrap; }
 .help-list li { border-top: 1px solid #deddd5; padding: 8px 0; }
 .app main textarea { min-height: 88px; resize: vertical; }
-.connection-banner { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 12px 14px; border: 1px solid #d7c698; background: #faf2dc; border-radius: 14px; color: #504323; }
-.connection-banner > svg { flex: none; margin-top: 2px; }
-.connection-banner p { margin: 3px 0; font-size: 14px; }
-.connection-banner button { margin-top: 6px; }
 .error-toast { position: fixed; z-index: 2; bottom: calc(74px + env(safe-area-inset-bottom)); inset-inline: 12px; width: auto; max-width: 390px; margin-inline: auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 14px; color: #fff; background: #492e3b; box-shadow: 0 4px 16px #24192233; }
 .error-toast p { flex: 1; max-height: 25dvh; overflow-y: auto; }
 .error-toast button { display: grid; place-items: center; min-width: 44px; min-height: 44px; }

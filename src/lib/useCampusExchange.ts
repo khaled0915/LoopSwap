@@ -14,6 +14,6 @@ export function useCampusExchange(token: string) {
   const { snapshot, ...connection } = usePrivateSnapshot<CampusSnapshot, Command | ProfileUpdate | { type: 'profile'; name: string }>(api,token)
   return {
     ...connection, profile: snapshot?.profile, exchange: snapshot?.market ?? emptyExchange,
-    source: 'Supabase' as const, guest: false as const, canRunDemo: snapshot?.workspace === 'showcase',
+    guest: false as const, canRunDemo: snapshot?.workspace === 'showcase',
   }
 }
